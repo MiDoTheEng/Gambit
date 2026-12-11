@@ -1,0 +1,270 @@
+package com.midotheeng.gambit
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.mutableIntStateOf
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.time.LocalDate
+
+fun today(): Long = LocalDate.now().toEpochDay()
+
+/** One of the user's own mistakes, kept as a spaced-repetition card. */
+data class Mistake(
+    val id: String,
+    val site: String,
+    val gameUrl: String,
+    val opponent: String,
+    val date: Long,          // epoch day the game was played
+    val fen: String,
+    val bestUci: String,
+    val bestSan: String,
+    val playedUci: String,
+    val playedSan: String,
+    val cpBefore: Int,
+    val cpAfter: Int,
+    val blunder: Boolean,
+    val phase: String,
+    val userWhite: Boolean,
+    val moveNo: Int,
+    var box: Int = 0,
+    var due: Long = today(),
+    var reviews: Int = 0,
+    var lapses: Int = 0,
+) {
+    fun toJson() = JSONObject().apply {
+        put("id", id); put("site", site); put("gameUrl", gameUrl); put("opponent", opponent)
+        put("date", date); put("fen", fen); put("bestUci", bestUci); put("bestSan", bestSan)
+        put("playedUci", playedUci); put("playedSan", playedSan); put("cpBefore", cpBefore)
+        put("cpAfter", cpAfter); put("blunder", blunder); put("phase", phase); put("userWhite", userWhite)
+        put("moveNo", moveNo); put("box", box); put("due", due); put("reviews", reviews); put("lapses", lapses)
+    }
+
+    companion object {
+        fun from(o: JSONObject) = Mistake(
+            o.getString("id"), o.getString("site"), o.optString("gameUrl"), o.optString("opponent"),
+            o.optLong("date"), o.getString("fen"), o.getString("bestUci"), o.getString("bestSan"),
+            o.getString("playedUci"), o.getString("playedSan"), o.optInt("cpBefore"), o.optInt("cpAfter"),
+            o.optBoolean("blunder"), o.optString("phase", "middlegame"), o.optBoolean("userWhite", true),
+            o.optInt("moveNo"), o.optInt("box"), o.optLong("due"), o.optInt("reviews"), o.optInt("lapses"),
+        )
+    }
+}
+
+data class GameRec(
+    val id: String,
+    val site: String,
+    val url: String,
+    val date: Long,
+    val opponent: String,
+    val userWhite: Boolean,
+    val result: String, // W / L / D
+    val speed: String,
+    var mistakes: Int = -1, // -1 = not analysed yet
+) {
+    fun toJson() = JSONObject().apply {
+        put("id", id); put("site", site); put("url", url); put("date", date); put("opponent", opponent)
+        put("userWhite", userWhite); put("result", result); put("speed", speed); put("mistakes", mistakes)
+    }
+
+    companion object {
+        fun from(o: JSONObject) = GameRec(
+            o.getString("id"), o.getString("site"), o.optString("url"), o.optLong("date"),
+            o.optString("opponent"), o.optBoolean("userWhite"), o.optString("result"),
+            o.optString("speed"), o.optInt("mistakes", -1),
+        )
+    }
+}
+
+data class DayLog(var tacticsSolved: Int = 0, var tacticsTried: Int = 0, var reviews: Int = 0)
+
+data class RatingPoint(val day: Long, val values: Map<String, Int>)
+
+/** Tiny JSON-file store. Everything is local; nothing runs in the background except the charging-time sync. */
+object Store {
+    val rev = mutableIntStateOf(0)
+    private lateinit var dir: File
+    private lateinit var ctx: Context
+    private val main = Handler(Looper.getMainLooper())
+
+    val mistakes = mutableListOf<Mistake>()
+    val games = mutableListOf<GameRec>()
+    val days = mutableMapOf<Long, DayLog>()
+    val themes = mutableMapOf<String, IntArray>() // theme -> [solved, tried]
+    val ratings = mutableListOf<RatingPoint>()
+    val doneLessons = mutableSetOf<String>()
+
+    private const val PREFS = "gambit"
+
+    fun init(c: Context) {
+        if (::dir.isInitialized) return
+        ctx = c.applicationContext
+        dir = ctx.filesDir
+        load()
+    }
+
+    private val prefs get() = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    var lichessUser: String
+        get() = prefs.getString("lichess", "midoegy") ?: ""
+        set(v) { prefs.edit().putString("lichess", v.trim()).apply(); bump() }
+    var chesscomUser: String
+        get() = prefs.getString("chesscom", "MiDoEGY27") ?: ""
+        set(v) { prefs.edit().putString("chesscom", v.trim()).apply(); bump() }
+    var autoSync: Boolean
+        get() = prefs.getBoolean("autoSync", true)
+        set(v) { prefs.edit().putBoolean("autoSync", v).apply(); bump() }
+    var difficulty: String
+        get() = prefs.getString("difficulty", "normal") ?: "normal"
+        set(v) { prefs.edit().putString("difficulty", v).apply(); bump() }
+    var analysisMs: Int
+        get() = prefs.getInt("analysisMs", 150)
+        set(v) { prefs.edit().putInt("analysisMs", v).apply(); bump() }
+    var dailyTarget: Int
+        get() = prefs.getInt("dailyTarget", 10)
+        set(v) { prefs.edit().putInt("dailyTarget", v).apply(); bump() }
+    var lastSync: Long
+        get() = prefs.getLong("lastSync", 0)
+        set(v) { prefs.edit().putLong("lastSync", v).apply() }
+    var syncMessage: String
+        get() = prefs.getString("syncMsg", "") ?: ""
+        set(v) { prefs.edit().putString("syncMsg", v).apply(); bump() }
+    var bestStreak: Int
+        get() = prefs.getInt("bestStreak", 0)
+        set(v) { prefs.edit().putInt("bestStreak", v).apply() }
+
+    fun bump() {
+        if (Looper.myLooper() == Looper.getMainLooper()) rev.intValue++
+        else main.post { rev.intValue++ }
+    }
+
+    // ---------------- persistence ----------------
+
+    private fun file(n: String) = File(dir, n)
+
+    @Synchronized
+    private fun load() {
+        runCatching {
+            val a = JSONArray(file("mistakes.json").readText())
+            for (i in 0 until a.length()) mistakes += Mistake.from(a.getJSONObject(i))
+        }
+        runCatching {
+            val a = JSONArray(file("games.json").readText())
+            for (i in 0 until a.length()) games += GameRec.from(a.getJSONObject(i))
+        }
+        runCatching {
+            val o = JSONObject(file("stats.json").readText())
+            o.optJSONObject("days")?.let { d ->
+                d.keys().forEach { k ->
+                    val v = d.getJSONArray(k)
+                    days[k.toLong()] = DayLog(v.optInt(0), v.optInt(1), v.optInt(2))
+                }
+            }
+            o.optJSONObject("themes")?.let { t ->
+                t.keys().forEach { k ->
+                    val v = t.getJSONArray(k); themes[k] = intArrayOf(v.optInt(0), v.optInt(1))
+                }
+            }
+            o.optJSONArray("ratings")?.let { r ->
+                for (i in 0 until r.length()) {
+                    val p = r.getJSONObject(i)
+                    val vals = mutableMapOf<String, Int>()
+                    p.getJSONObject("v").let { v -> v.keys().forEach { vals[it] = v.getInt(it) } }
+                    ratings += RatingPoint(p.getLong("d"), vals)
+                }
+            }
+            o.optJSONArray("lessons")?.let { l -> for (i in 0 until l.length()) doneLessons += l.getString(i) }
+        }
+    }
+
+    @Synchronized
+    fun save() {
+        val m = JSONArray(); mistakes.forEach { m.put(it.toJson()) }
+        file("mistakes.json").writeText(m.toString())
+        val g = JSONArray(); games.forEach { g.put(it.toJson()) }
+        file("games.json").writeText(g.toString())
+        val o = JSONObject()
+        val d = JSONObject()
+        days.forEach { (k, v) -> d.put(k.toString(), JSONArray(listOf(v.tacticsSolved, v.tacticsTried, v.reviews))) }
+        o.put("days", d)
+        val t = JSONObject()
+        themes.forEach { (k, v) -> t.put(k, JSONArray(listOf(v[0], v[1]))) }
+        o.put("themes", t)
+        val r = JSONArray()
+        ratings.forEach { p ->
+            r.put(JSONObject().put("d", p.day).put("v", JSONObject(p.values as Map<*, *>)))
+        }
+        o.put("ratings", r)
+        o.put("lessons", JSONArray(doneLessons.toList()))
+        file("stats.json").writeText(o.toString())
+        bump()
+    }
+
+    // ---------------- daily plan ----------------
+
+    @Synchronized fun day(d: Long = today()): DayLog = days.getOrPut(d) { DayLog() }
+
+    @Synchronized
+    fun dueMistakes(): List<Mistake> =
+        mistakes.filter { it.due <= today() }.sortedWith(compareBy({ it.due }, { -it.cpBefore + it.cpAfter }))
+
+    fun playedToday(): Boolean = games.any { it.date == today() }
+
+    /** A day counts when the tactics target is met and no mistake reviews are left over. */
+    fun dayComplete(d: Long): Boolean {
+        val log = days[d] ?: return false
+        if (log.tacticsSolved < dailyTarget) return false
+        return if (d == today()) dueMistakes().isEmpty() else true
+    }
+
+    fun streak(): Int {
+        var d = today()
+        if (!dayComplete(d)) d -= 1
+        var n = 0
+        while (dayComplete(d)) { n++; d-- }
+        if (n > bestStreak) bestStreak = n
+        return n
+    }
+
+    @Synchronized
+    fun recordTactic(theme: String, solved: Boolean) {
+        val log = day()
+        log.tacticsTried++
+        if (solved) log.tacticsSolved++
+        val t = themes.getOrPut(theme) { intArrayOf(0, 0) }
+        t[1]++
+        if (solved) t[0]++
+        save()
+    }
+
+    private val intervals = intArrayOf(1, 3, 7, 14, 30, 60)
+
+    @Synchronized
+    fun review(m: Mistake, correct: Boolean) {
+        m.reviews++
+        if (correct) {
+            m.box = (m.box + 1).coerceAtMost(intervals.size - 1)
+            m.due = today() + intervals[m.box]
+        } else {
+            m.box = 0
+            m.lapses++
+            m.due = today() + 1
+        }
+        day().reviews++
+        save()
+    }
+
+    @Synchronized
+    fun addRatings(values: Map<String, Int>) {
+        if (values.isEmpty()) return
+        ratings.removeAll { it.day == today() }
+        ratings += RatingPoint(today(), values)
+        ratings.sortBy { it.day }
+    }
+
+    fun latestRating(key: String): Int? = ratings.lastOrNull { key in it.values }?.values?.get(key)
+
+    fun firstRating(key: String): Int? = ratings.firstOrNull { key in it.values }?.values?.get(key)
+}
