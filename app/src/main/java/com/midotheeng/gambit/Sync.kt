@@ -54,6 +54,24 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 .take(maxGames)
 
             var added = 0
+            // repertoire check needs no engine: where did I leave my openings?
+            synchronized(Store) {
+                fetched.forEach { g ->
+                    val d = Openings.deviation(g.start, g.moves, g.rec.userWhite) ?: return@forEach
+                    val id = "${g.rec.id}:book"
+                    if (Store.mistakes.none { it.id == id }) {
+                        Store.mistakes += Mistake(
+                            id = id, site = g.rec.site,
+                            gameUrl = if (g.rec.site == "Lichess") "${g.rec.url}#${d.ply + 1}" else g.rec.url,
+                            opponent = g.rec.opponent, date = g.rec.date, fen = d.fen,
+                            bestUci = d.expectedUci, bestSan = d.expectedSan, playedUci = d.playedUci,
+                            playedSan = d.playedSan, cpBefore = 0, cpAfter = 0, blunder = false,
+                            phase = "opening", userWhite = g.rec.userWhite, moveNo = d.ply / 2 + 1, kind = "book",
+                        )
+                        added++
+                    }
+                }
+            }
             val bin = EngineFile.get(applicationContext)
             if (pending.isNotEmpty() && bin != null) {
                 Engine(bin, Store.analysisMs).use { engine ->

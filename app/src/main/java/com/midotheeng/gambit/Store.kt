@@ -33,6 +33,7 @@ data class Mistake(
     var due: Long = today(),
     var reviews: Int = 0,
     var lapses: Int = 0,
+    val kind: String = "engine", // engine = engine-found mistake, book = left the repertoire
 ) {
     fun toJson() = JSONObject().apply {
         put("id", id); put("site", site); put("gameUrl", gameUrl); put("opponent", opponent)
@@ -40,6 +41,7 @@ data class Mistake(
         put("playedUci", playedUci); put("playedSan", playedSan); put("cpBefore", cpBefore)
         put("cpAfter", cpAfter); put("blunder", blunder); put("phase", phase); put("userWhite", userWhite)
         put("moveNo", moveNo); put("box", box); put("due", due); put("reviews", reviews); put("lapses", lapses)
+        put("kind", kind)
     }
 
     companion object {
@@ -49,6 +51,7 @@ data class Mistake(
             o.getString("playedUci"), o.getString("playedSan"), o.optInt("cpBefore"), o.optInt("cpAfter"),
             o.optBoolean("blunder"), o.optString("phase", "middlegame"), o.optBoolean("userWhite", true),
             o.optInt("moveNo"), o.optInt("box"), o.optLong("due"), o.optInt("reviews"), o.optInt("lapses"),
+            o.optString("kind", "engine"),
         )
     }
 }
@@ -95,6 +98,7 @@ object Store {
     val themes = mutableMapOf<String, IntArray>() // theme -> [solved, tried]
     val ratings = mutableListOf<RatingPoint>()
     val doneLessons = mutableSetOf<String>()
+    val lineState = mutableMapOf<String, LongArray>() // opening line -> [box, due day]
 
     private const val PREFS = "gambit"
 
@@ -103,6 +107,7 @@ object Store {
         ctx = c.applicationContext
         dir = ctx.filesDir
         load()
+        Openings.init(ctx)
     }
 
     private val prefs get() = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -176,6 +181,9 @@ object Store {
                 }
             }
             o.optJSONArray("lessons")?.let { l -> for (i in 0 until l.length()) doneLessons += l.getString(i) }
+            o.optJSONObject("lines")?.let { l ->
+                l.keys().forEach { k -> val v = l.getJSONArray(k); lineState[k] = longArrayOf(v.getLong(0), v.getLong(1)) }
+            }
         }
     }
 
@@ -198,6 +206,9 @@ object Store {
         }
         o.put("ratings", r)
         o.put("lessons", JSONArray(doneLessons.toList()))
+        val ln = JSONObject()
+        lineState.forEach { (k, v) -> ln.put(k, JSONArray(listOf(v[0], v[1]))) }
+        o.put("lines", ln)
         file("stats.json").writeText(o.toString())
         bump()
     }

@@ -49,6 +49,7 @@ import com.midotheeng.gambit.Gold
 import com.midotheeng.gambit.Good
 import com.midotheeng.gambit.Lesson
 import com.midotheeng.gambit.Muted
+import com.midotheeng.gambit.Openings
 import com.midotheeng.gambit.Store
 import com.midotheeng.gambit.SyncWorker
 import com.midotheeng.gambit.open
@@ -56,7 +57,7 @@ import com.midotheeng.gambit.open
 // ======================= Course =======================
 
 @Composable
-fun CourseScreen(modifier: Modifier, goTactics: (String) -> Unit) {
+fun CourseScreen(modifier: Modifier, goTactics: (String) -> Unit, openLine: (String, Boolean) -> Unit) {
     val ctx = LocalContext.current
     Store.rev.intValue
     val current = Course.current()
@@ -66,6 +67,7 @@ fun CourseScreen(modifier: Modifier, goTactics: (String) -> Unit) {
     ) {
         H1("المنهج")
         Small("أربع مراحل بالترتيب. درس التكتيك بيخلص لما تحل ${Course.stages[0].lessons[1].target} لغز صح من نوعه. الدروس التانية بتفتح مصدر مجاني وانت اللي بتعلّم عليها.")
+        OpeningsPanel(openLine)
         Course.stages.forEach { stage ->
             Panel {
                 RowSpaced {
@@ -81,6 +83,42 @@ fun CourseScreen(modifier: Modifier, goTactics: (String) -> Unit) {
             H2("مصادر للمتابعة", Gold)
             Body("• John Bartholomew: سلسلة Chess Fundamentals و Climbing the Rating Ladder\n• Hanging Pawns: الافتتاحيات والخطط بشكل منظّم\n• GothamChess: للمتعة\n• كتاب Logical Chess Move by Move: بيشرح كل نقلة ليه اتلعبت\n• منهج Steps Method: كتب تمارين بالمستويات")
             Small("الافتتاحيات: افتتاحية واحدة بالأبيض ورد واحد على e4 وواحد على d4. افهم الفكرة ومتحفظش.")
+        }
+    }
+}
+
+@Composable
+private fun OpeningsPanel(openLine: (String, Boolean) -> Unit) {
+    Panel {
+        val learned = Openings.lines.count { Openings.learned(it.id) }
+        RowSpaced {
+            H2("الافتتاحيات: ريبرتوارك", Gold)
+            Text("$learned/${Openings.lines.size}", color = Muted)
+        }
+        Bar(learned / Openings.lines.size.toFloat())
+        Small("ريبرتوار واحد ثابت، مبني على المبادئ: الإيطالية بالأبيض، و1...e5 ضد e4، وجامبيت الوزير المرفوض ضد d4. اتعلّم خط، وبعدين سمّعه. الخطوط بترجعلك للتسميع على فترات، ولما تزامن ماتشاتك هقولك فين خرجت منها.")
+        Body("المبادئ قبل الحفظ:\n١. سيطر على السنتر بالعساكر والقطع\n٢. طوّر الحصنة والفيلة قبل الوزير\n٣. بيّت بدري\n٤. متحرّكش نفس القطعة مرتين من غير سبب\n٥. متاخدش عساكر وانت متأخر في التطوير")
+        Openings.groups.forEach { (g, title) ->
+            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+            Openings.lines.filter { it.group == g }.forEach { l ->
+                val isLearned = Openings.learned(l.id)
+                val isDue = Openings.due(l.id)
+                Row(
+                    Modifier.fillMaxWidth().clickable { openLine(l.id, isLearned) }.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(if (isLearned) "✓" else "•", color = if (isLearned) Good else Muted, fontSize = 18.sp)
+                    Column(Modifier.weight(1f)) {
+                        Text(l.name, color = Color.White, fontSize = 15.sp)
+                        Small(l.why)
+                    }
+                    Text(
+                        when { !isLearned -> "اتعلّم"; isDue -> "سمّع"; else -> "تمام" },
+                        color = when { !isLearned -> Gold; isDue -> Bad; else -> Good }, fontSize = 13.sp,
+                    )
+                }
+            }
         }
     }
 }

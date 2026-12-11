@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.padding
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.midotheeng.gambit.ui.CourseScreen
+import com.midotheeng.gambit.ui.OpeningScreen
 import com.midotheeng.gambit.ui.ProgressScreen
 import com.midotheeng.gambit.ui.ReviewScreen
 import com.midotheeng.gambit.ui.TacticsScreen
@@ -81,6 +83,10 @@ typealias Ctx = android.content.Context
 fun App() {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var theme by rememberSaveable { mutableStateOf("mix") }
+    var line by rememberSaveable { mutableStateOf<String?>(null) }
+    var lineDrill by rememberSaveable { mutableStateOf(false) }
+    val openLine: (String, Boolean) -> Unit = { id, d -> line = id; lineDrill = d }
+    BackHandler(enabled = line != null) { line = null }
     Store.rev.intValue // recompose on any data change
 
     val tabs = listOf(
@@ -97,7 +103,7 @@ fun App() {
                 tabs.forEachIndexed { i, (label, icon) ->
                     NavigationBarItem(
                         selected = tab == i,
-                        onClick = { tab = i },
+                        onClick = { tab = i; line = null },
                         icon = { Icon(icon, null) },
                         label = { Text(label) },
                         colors = NavigationBarItemDefaults.colors(
@@ -110,11 +116,16 @@ fun App() {
         },
     ) { pad ->
         val m = Modifier.padding(pad)
+        val current = line
+        if (current != null) {
+            OpeningScreen(m, current, lineDrill, onBack = { line = null })
+            return@Scaffold
+        }
         when (tab) {
-            0 -> TodayScreen(m, goTactics = { t -> theme = t; tab = 2 }, goReview = { tab = 1 })
+            0 -> TodayScreen(m, goTactics = { t -> theme = t; tab = 2 }, goReview = { tab = 1 }, openLine = openLine)
             1 -> ReviewScreen(m)
             2 -> TacticsScreen(m, theme, onTheme = { theme = it })
-            3 -> CourseScreen(m, goTactics = { t -> theme = t; tab = 2 })
+            3 -> CourseScreen(m, goTactics = { t -> theme = t; tab = 2 }, openLine = openLine)
             else -> ProgressScreen(m)
         }
     }

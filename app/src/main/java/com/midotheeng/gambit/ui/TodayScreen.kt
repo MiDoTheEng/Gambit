@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.midotheeng.gambit.Coach
+import com.midotheeng.gambit.CoachAction
 import com.midotheeng.gambit.Course
 import com.midotheeng.gambit.Gold
 import com.midotheeng.gambit.Good
@@ -42,7 +44,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () -> Unit) {
+fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () -> Unit, openLine: (String, Boolean) -> Unit) {
     val ctx = LocalContext.current
     Store.rev.intValue
     var settings by remember { mutableStateOf(false) }
@@ -74,6 +76,27 @@ fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () ->
         }
 
         Small("أطول سلسلة: ${Store.bestStreak} يوم • اليوم بيتحسب لما تخلّص التكتيك وكل المراجعات")
+
+        // the teacher
+        val advice = Coach.today()
+        Panel {
+            Small("المعلم يقولك", Gold)
+            H2(advice.title)
+            Body(advice.body)
+            advice.notes.forEach { Small("• $it") }
+            advice.action?.let { a ->
+                GoldButton(a.label, Modifier.fillMaxWidth()) {
+                    when (a) {
+                        is CoachAction.NewLine -> openLine(a.id, false)
+                        is CoachAction.Drill -> openLine(a.id, true)
+                        is CoachAction.Tactics -> goTactics(a.theme)
+                        is CoachAction.Review -> goReview()
+                        is CoachAction.Link -> ctx.open(a.url)
+                        is CoachAction.Play -> ctx.open("https://lichess.org/")
+                    }
+                }
+            }
+        }
 
         // 1. tactics
         Panel {

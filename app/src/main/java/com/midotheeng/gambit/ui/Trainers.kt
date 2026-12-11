@@ -31,6 +31,7 @@ import com.midotheeng.gambit.EngineFile
 import com.midotheeng.gambit.Gold
 import com.midotheeng.gambit.Good
 import com.midotheeng.gambit.Mistake
+import com.midotheeng.gambit.Openings
 import com.midotheeng.gambit.Puzzle
 import com.midotheeng.gambit.Puzzles
 import com.midotheeng.gambit.Store
@@ -191,7 +192,8 @@ fun ReviewScreen(modifier: Modifier) {
         val p = pos!!
         Panel {
             H2("نقلة ${m.moveNo} ضد ${m.opponent} • ${m.site}")
-            Small("في الماتش لعبت ${m.playedSan} وده خسّرك (${pawns(m.cpBefore)} ← ${pawns(m.cpAfter)}). لاقي أحسن نقلة.")
+            if (m.kind == "book") Small("هنا خرجت من الريبرتوار بتاعك ولعبت ${m.playedSan}. إيه نقلة منهجك؟")
+            else Small("في الماتش لعبت ${m.playedSan} وده خسّرك (${pawns(m.cpBefore)} ← ${pawns(m.cpAfter)}). لاقي أحسن نقلة.")
         }
         ChessBoard(p, flipped = !m.userWhite, enabled = state == St.SOLVING, lastMove = last, good = good, bad = bad) { mv ->
             val best = p.parseUci(m.bestUci)
@@ -200,6 +202,19 @@ fun ReviewScreen(modifier: Modifier) {
                 verdict = "صح ✓ دي النقلة الأحسن: ${m.bestSan}"
                 state = St.SOLVED
                 Store.review(m, true)
+                return@ChessBoard
+            }
+            if (m.kind == "book") {
+                val ok = mv.uci() in Openings.bookFor(m.fen, m.userWhite) ||
+                    Openings.bookFor(m.fen, m.userWhite).any { it.take(4) == mv.uci().take(4) }
+                if (ok) {
+                    pos = p.play(mv); last = mv; good = mv.to
+                    verdict = "صح ✓ دي نقلة منهجك"; state = St.SOLVED
+                } else {
+                    bad = mv.to; good = best?.to ?: -1; last = best
+                    verdict = "مش دي ✗ نقلة منهجك ${m.bestSan}"; state = St.FAILED
+                }
+                Store.review(m, ok)
                 return@ChessBoard
             }
             if (p.play(mv).isCheckmate()) {
@@ -241,7 +256,13 @@ fun ReviewScreen(modifier: Modifier) {
                     GoldButton("التالي", Modifier.weight(1f)) { idx++ }
                 }
             }
-            else -> Small(if (m.blunder) "دي كانت غلطة كبيرة (Blunder)" else "دي كانت غلطة (Mistake)")
+            else -> Small(
+                when {
+                    m.kind == "book" -> "الافتتاحية من منهجك. راجع الخط بتاعها في تاب المنهج لو نسيته."
+                    m.blunder -> "دي كانت غلطة كبيرة (Blunder)"
+                    else -> "دي كانت غلطة (Mistake)"
+                }
+            )
         }
     }
 }
