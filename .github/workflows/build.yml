@@ -28,10 +28,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p sf && cd sf
-          gh release download --repo official-stockfish/Stockfish --pattern 'stockfish-android-armv8.tar'
-          tar -xf stockfish-android-armv8.tar
-          BIN=$(find . -type f -name 'stockfish-android-armv8*' ! -name '*.tar' | head -n1)
-          echo "binary: $BIN"; ls -la "$BIN"
+          gh release view --repo official-stockfish/Stockfish --json tagName,assets -q '.tagName, .assets[].name' | grep -i -e android -e '^sf' || true
+          NAME=$(gh release view --repo official-stockfish/Stockfish --json assets -q '.assets[].name' | grep -i android | grep -i armv8 | grep -vi dotprod | head -n1)
+          echo "asset: $NAME"
+          gh release download --repo official-stockfish/Stockfish --pattern "$NAME"
+          case "$NAME" in *.tar) tar -xf "$NAME" ;; *.zip) unzip -q "$NAME" ;; esac
+          BIN=$(find . -type f -exec file {} \; | grep ELF | cut -d: -f1 | head -n1)
+          echo "binary: $BIN"; file "$BIN"; ls -la "$BIN"
           mkdir -p ../app/src/main/jniLibs/arm64-v8a
           cp "$BIN" ../app/src/main/jniLibs/arm64-v8a/libstockfish.so
 
