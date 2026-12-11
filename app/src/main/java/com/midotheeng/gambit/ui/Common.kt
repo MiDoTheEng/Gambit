@@ -64,7 +64,7 @@ fun Bar(fraction: Float, color: Color = Gold) = LinearProgressIndicator(
 fun GoldButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
     Button(
         onClick, modifier, enabled = enabled,
-        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black),
+        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.White),
     ) { Text(text, fontWeight = FontWeight.SemiBold) }
 
 @Composable
@@ -79,8 +79,8 @@ fun RowSpaced(content: @Composable RowScope.() -> Unit) = Row(
 ) { content() }
 
 fun pawns(cp: Int): String {
-    if (cp >= 9000) return "مات"
-    if (cp <= -9000) return "متمّت"
+    if (cp >= 9000) return t("مات", "mate")
+    if (cp <= -9000) return t("متمّت", "mated")
     val v = cp / 100.0
     return (if (v > 0) "+" else "") + String.format(java.util.Locale.US, "%.1f", v)
 }

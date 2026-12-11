@@ -77,7 +77,7 @@ fun TacticsScreen(modifier: Modifier, theme: String, onTheme: (String) -> Unit) 
             val p = withContext(Dispatchers.IO) { Puzzles.next(theme, Store.difficulty) }
             puzzle = p; pos = p.start; step = 0; state = St.SOLVING
         } catch (e: Exception) {
-            error = "مش قادر أجيب لغز دلوقتي. اتأكد من النت."; state = St.ERROR
+            error = t("مش قادر أجيب لغز دلوقتي. اتأكد من النت.", "Couldn't load a puzzle. Check your connection."); state = St.ERROR
         }
     }
 
@@ -89,15 +89,15 @@ fun TacticsScreen(modifier: Modifier, theme: String, onTheme: (String) -> Unit) 
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         RowSpaced {
-            H1("تكتيك")
-            Text("النهارده ${log.tacticsSolved}/${Store.dailyTarget}", color = Gold)
+            H1(t("تكتيك", "Tactics"))
+            Text(t("النهارده ${log.tacticsSolved}/${Store.dailyTarget}", "Today ${log.tacticsSolved}/${Store.dailyTarget}"), color = Gold)
         }
         val lessons = Course.stages.flatMap { it.lessons }.filter { it.theme != null }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            (listOf("mix" to "متنوع") + lessons.map { it.theme!! to it.title }).forEach { (t, name) ->
+            (listOf("mix" to t("متنوع", "Mixed")) + lessons.map { it.theme!! to it.title }).forEach { (th, name) ->
                 FilterChip(
-                    selected = t == theme, onClick = { onTheme(t) }, label = { Text(name) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.Black),
+                    selected = th == theme, onClick = { onTheme(th) }, label = { Text(name) },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White),
                 )
             }
         }
@@ -130,25 +130,25 @@ fun TacticsScreen(modifier: Modifier, theme: String, onTheme: (String) -> Unit) 
         }
 
         when (state) {
-            St.LOADING -> Small("بجيب لغز…")
+            St.LOADING -> Small(t("بجيب لغز…", "Loading puzzle…"))
             St.ERROR -> {
                 Small(error, Bad)
-                GoldButton("حاول تاني", Modifier.fillMaxWidth()) { reload++ }
+                GoldButton(t("حاول تاني", "Try again"), Modifier.fillMaxWidth()) { reload++ }
             }
             St.SOLVING, St.CHECKING -> {
-                H2(if (userWhite) "دور الأبيض: لاقي أحسن نقلة" else "دور الأسود: لاقي أحسن نقلة")
-                puzzle?.let { Small("تقييم اللغز ${it.rating}") }
+                H2(if (userWhite) t("دور الأبيض: لاقي أحسن نقلة", "White to move: find the best move") else t("دور الأسود: لاقي أحسن نقلة", "Black to move: find the best move"))
+                puzzle?.let { Small(t("تقييم اللغز ${it.rating}", "Puzzle rating ${it.rating}")) }
             }
             St.SOLVED -> {
-                H2("صح ✓", Good)
-                GoldButton("اللي بعده", Modifier.fillMaxWidth()) { reload++ }
+                H2(t("صح ✓", "Correct ✓"), Good)
+                GoldButton(t("اللي بعده", "Next"), Modifier.fillMaxWidth()) { reload++ }
             }
             St.FAILED -> {
-                H2("مش دي ✗", Bad)
-                Small("المربع الأخضر هو النقلة الصح. بص كويس ليه هي صح قبل ما تكمّل: إيه اللي بتهاجمه؟")
+                H2(t("مش دي ✗", "Not that ✗"), Bad)
+                Small(t("المربع الأخضر هو النقلة الصح. بص كويس ليه هي صح قبل ما تكمّل: إيه اللي بتهاجمه؟", "The green square is the right move. Look at why before moving on: what does it attack?"))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostButton("على Lichess", Modifier.weight(1f)) { puzzle?.let { ctx.open("https://lichess.org/training/${it.id}") } }
-                    GoldButton("اللي بعده", Modifier.weight(1f)) { reload++ }
+                    GhostButton(t("على Lichess", "On Lichess"), Modifier.weight(1f)) { puzzle?.let { ctx.open("https://lichess.org/training/${it.id}") } }
+                    GoldButton(t("اللي بعده", "Next"), Modifier.weight(1f)) { reload++ }
                 }
             }
         }
@@ -178,28 +178,28 @@ fun ReviewScreen(modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         RowSpaced {
-            H1("أخطائي")
+            H1(t("أخطائي", "My mistakes"))
             if (queue.isNotEmpty()) Text("${(idx + 1).coerceAtMost(queue.size)}/${queue.size}", color = Gold)
         }
         if (m == null || pos == null) {
             Panel {
-                H2(if (queue.isEmpty()) "مفيش مراجعات النهارده" else "خلصت كل مراجعات النهارده ✓", Good)
-                Small("عندك ${Store.mistakes.size} غلطة متسجلة من ماتشاتك، و${Store.mistakes.count { it.box >= 3 }} منهم اتثبتوا خلاص.")
-                Small("العب ماتش وزامن من صفحة اليوم عشان يطلعلك غلطات جديدة.")
+                H2(if (queue.isEmpty()) t("مفيش مراجعات النهارده", "No reviews today") else t("خلصت كل مراجعات النهارده ✓", "All of today's reviews done ✓"), Good)
+                Small(t("عندك ${Store.mistakes.size} غلطة متسجلة من ماتشاتك، و${Store.mistakes.count { it.box >= 3 }} منهم اتثبتوا خلاص.", "You have ${Store.mistakes.size} mistakes saved from your games; ${Store.mistakes.count { it.box >= 3 }} of them have stuck."))
+                Small(t("العب ماتش وزامن من صفحة اليوم عشان يطلعلك غلطات جديدة.", "Play a game and sync from Today to get new mistakes."))
             }
             return@Column
         }
         val p = pos!!
         Panel {
-            H2("نقلة ${m.moveNo} ضد ${m.opponent} • ${m.site}")
-            if (m.kind == "book") Small("هنا خرجت من الريبرتوار بتاعك ولعبت ${m.playedSan}. إيه نقلة منهجك؟")
-            else Small("في الماتش لعبت ${m.playedSan} وده خسّرك (${pawns(m.cpBefore)} ← ${pawns(m.cpAfter)}). لاقي أحسن نقلة.")
+            H2(t("نقلة ${m.moveNo} ضد ${m.opponent} • ${m.site}", "Move ${m.moveNo} vs ${m.opponent} • ${m.site}"))
+            if (m.kind == "book") Small(t("هنا خرجت من الريبرتوار بتاعك ولعبت ${m.playedSan}. إيه نقلة منهجك؟", "Here you left your repertoire and played ${m.playedSan}. What's your repertoire move?"))
+            else Small(t("في الماتش لعبت ${m.playedSan} وده خسّرك (${pawns(m.cpBefore)} ← ${pawns(m.cpAfter)}). لاقي أحسن نقلة.", "In the game you played ${m.playedSan} and it cost you (${pawns(m.cpBefore)} → ${pawns(m.cpAfter)}). Find the best move."))
         }
         ChessBoard(p, flipped = !m.userWhite, enabled = state == St.SOLVING, lastMove = last, good = good, bad = bad) { mv ->
             val best = p.parseUci(m.bestUci)
             if (best != null && mv.from == best.from && mv.to == best.to) {
                 pos = p.play(best); last = best; good = best.to
-                verdict = "صح ✓ دي النقلة الأحسن: ${m.bestSan}"
+                verdict = t("صح ✓ دي النقلة الأحسن: ${m.bestSan}", "Correct ✓ the best move: ${m.bestSan}")
                 state = St.SOLVED
                 Store.review(m, true)
                 return@ChessBoard
@@ -209,17 +209,17 @@ fun ReviewScreen(modifier: Modifier) {
                     Openings.bookFor(m.fen, m.userWhite).any { it.take(4) == mv.uci().take(4) }
                 if (ok) {
                     pos = p.play(mv); last = mv; good = mv.to
-                    verdict = "صح ✓ دي نقلة منهجك"; state = St.SOLVED
+                    verdict = t("صح ✓ دي نقلة منهجك", "Correct ✓ that's your repertoire move"); state = St.SOLVED
                 } else {
                     bad = mv.to; good = best?.to ?: -1; last = best
-                    verdict = "مش دي ✗ نقلة منهجك ${m.bestSan}"; state = St.FAILED
+                    verdict = t("مش دي ✗ نقلة منهجك ${m.bestSan}", "Not that ✗ your repertoire move is ${m.bestSan}"); state = St.FAILED
                 }
                 Store.review(m, ok)
                 return@ChessBoard
             }
             if (p.play(mv).isCheckmate()) {
                 pos = p.play(mv); last = mv; good = mv.to
-                verdict = "مات ✓"; state = St.SOLVED; Store.review(m, true)
+                verdict = t("مات ✓", "Mate ✓"); state = St.SOLVED; Store.review(m, true)
                 return@ChessBoard
             }
             // Not the engine's move: check whether it is just as good.
@@ -237,30 +237,30 @@ fun ReviewScreen(modifier: Modifier) {
                 }
                 if (ok) {
                     pos = p.play(mv); good = mv.to
-                    verdict = "نقلة كويسة برضه ✓ المحرك كان مفضّل ${m.bestSan}"
+                    verdict = t("نقلة كويسة برضه ✓ المحرك كان مفضّل ${m.bestSan}", "Also a good move ✓ the engine preferred ${m.bestSan}")
                     state = St.SOLVED; Store.review(m, true)
                 } else {
                     bad = mv.to; good = best?.to ?: -1; last = best
-                    verdict = "مش دي ✗ الأحسن كان ${m.bestSan}"
+                    verdict = t("مش دي ✗ الأحسن كان ${m.bestSan}", "Not that ✗ the best was ${m.bestSan}")
                     state = St.FAILED; Store.review(m, false)
                 }
             }
         }
         when (state) {
-            St.CHECKING -> Small("بشوف نقلتك مع المحرك…", Gold)
+            St.CHECKING -> Small(t("بشوف نقلتك مع المحرك…", "Checking your move with the engine…"), Gold)
             St.SOLVED, St.FAILED -> {
                 H2(verdict, if (state == St.SOLVED) Good else Bad)
-                if (state == St.FAILED) Small("الغلطة دي هترجعلك بكرة. حاول تفهم الفكرة: إيه اللي ${m.bestSan} بتعمله ومكانش في ${m.playedSan}؟")
+                if (state == St.FAILED) Small(t("الغلطة دي هترجعلك بكرة. حاول تفهم الفكرة: إيه اللي ${m.bestSan} بتعمله ومكانش في ${m.playedSan}؟", "This one comes back tomorrow. Understand the idea: what does ${m.bestSan} do that ${m.playedSan} didn't?"))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostButton("افتح الماتش", Modifier.weight(1f)) { ctx.open(m.gameUrl) }
-                    GoldButton("التالي", Modifier.weight(1f)) { idx++ }
+                    GhostButton(t("افتح الماتش", "Open game"), Modifier.weight(1f)) { ctx.open(m.gameUrl) }
+                    GoldButton(t("التالي", "Next"), Modifier.weight(1f)) { idx++ }
                 }
             }
             else -> Small(
                 when {
-                    m.kind == "book" -> "الافتتاحية من منهجك. راجع الخط بتاعها في تاب المنهج لو نسيته."
-                    m.blunder -> "دي كانت غلطة كبيرة (Blunder)"
-                    else -> "دي كانت غلطة (Mistake)"
+                    m.kind == "book" -> t("الافتتاحية من منهجك. راجع الخط بتاعها في تاب المنهج لو نسيته.", "This opening is in your repertoire. Revisit its line in the Course tab if you've forgotten it.")
+                    m.blunder -> t("دي كانت غلطة كبيرة (Blunder)", "This was a blunder")
+                    else -> t("دي كانت غلطة (Mistake)", "This was a mistake")
                 }
             )
         }

@@ -40,15 +40,15 @@ import com.midotheeng.gambit.ui.ReviewScreen
 import com.midotheeng.gambit.ui.TacticsScreen
 import com.midotheeng.gambit.ui.TodayScreen
 
-val Gold = Color(0xFFE8B84A)
+val Gold = Color(0xFFE53935) // accent: red
 val Card = Color(0xFF151515)
 val Muted = Color(0xFF9A9A9A)
 val Good = Color(0xFF66BB6A)
-val Bad = Color(0xFFEF5350)
+val Bad = Color(0xFFFF8A80)
 
 private val scheme = darkColorScheme(
     primary = Gold,
-    onPrimary = Color.Black,
+    onPrimary = Color.White,
     secondary = Gold,
     background = Color.Black,
     surface = Color.Black,
@@ -66,7 +66,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MaterialTheme(colorScheme = scheme) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Store.rev.intValue
+                val dir = if (Store.lang == "en") LayoutDirection.Ltr else LayoutDirection.Rtl
+                CompositionLocalProvider(LocalLayoutDirection provides dir) {
                     App()
                 }
             }
@@ -74,8 +76,24 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Opens links in the Lichess / Chess.com apps when installed, otherwise in the browser. */
 fun Ctx.open(url: String) {
-    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    val apps = when {
+        url.contains("lichess.org") -> listOf("org.lichess.mobileV2", "org.lichess.mobileapp")
+        url.contains("chess.com") -> listOf("com.chess")
+        else -> emptyList()
+    }
+    for (pkg in apps) {
+        // 1) let the app open this exact link (game, puzzle…)
+        val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (view.resolveActivity(packageManager) != null) {
+            if (runCatching { startActivity(view) }.isSuccess) return
+        }
+        // 2) otherwise just launch the app
+        val launch = packageManager.getLaunchIntentForPackage(pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (launch != null && runCatching { startActivity(launch) }.isSuccess) return
+    }
+    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 typealias Ctx = android.content.Context
 
@@ -90,11 +108,11 @@ fun App() {
     Store.rev.intValue // recompose on any data change
 
     val tabs = listOf(
-        "اليوم" to Icons.Filled.Home,
-        "أخطائي" to Icons.Filled.Refresh,
-        "تكتيك" to Icons.Filled.Star,
-        "المنهج" to Icons.AutoMirrored.Filled.List,
-        "تقدّمي" to Icons.Filled.CheckCircle,
+        t("اليوم", "Today") to Icons.Filled.Home,
+        t("أخطائي", "Mistakes") to Icons.Filled.Refresh,
+        t("تكتيك", "Tactics") to Icons.Filled.Star,
+        t("المنهج", "Course") to Icons.AutoMirrored.Filled.List,
+        t("تقدّمي", "Progress") to Icons.Filled.CheckCircle,
     )
     Scaffold(
         containerColor = Color.Black,
@@ -107,7 +125,7 @@ fun App() {
                         icon = { Icon(icon, null) },
                         label = { Text(label) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Color.Black, indicatorColor = Gold,
+                            selectedIconColor = Color.White, indicatorColor = Gold,
                             selectedTextColor = Gold, unselectedIconColor = Muted, unselectedTextColor = Muted,
                         ),
                     )

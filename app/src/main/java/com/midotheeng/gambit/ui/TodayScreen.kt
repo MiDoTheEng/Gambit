@@ -67,7 +67,7 @@ fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () ->
         RowSpaced {
             Column {
                 H1("Gambit")
-                Small("يوم بيوم، من أخطاءك انت")
+                Small(t("يوم بيوم، من أخطاءك انت", "Day by day, from your own mistakes"))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("🔥 $streak", fontSize = 22.sp, color = Gold, fontWeight = FontWeight.Bold)
@@ -75,12 +75,12 @@ fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () ->
             }
         }
 
-        Small("أطول سلسلة: ${Store.bestStreak} يوم • اليوم بيتحسب لما تخلّص التكتيك وكل المراجعات")
+        Small(t("أطول سلسلة: ${Store.bestStreak} يوم • اليوم بيتحسب لما تخلّص التكتيك وكل المراجعات", "Best streak: ${Store.bestStreak} days • a day counts when tactics and all reviews are done"))
 
         // the teacher
         val advice = Coach.today()
         Panel {
-            Small("المعلم يقولك", Gold)
+            Small(t("المعلم يقولك", "Your coach says"), Gold)
             H2(advice.title)
             Body(advice.body)
             advice.notes.forEach { Small("• $it") }
@@ -101,38 +101,38 @@ fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () ->
         // 1. tactics
         Panel {
             RowSpaced {
-                H2("١. تكتيك اليوم")
+                H2(t("١. تكتيك اليوم", "1. Today's tactics"))
                 Text("${log.tacticsSolved}/$target", color = if (log.tacticsSolved >= target) Good else Gold)
             }
             Bar(log.tacticsSolved / target.toFloat(), if (log.tacticsSolved >= target) Good else Gold)
-            Small(lesson?.theme?.let { "الدرس الحالي: ${lesson.title}. ركّز على الدقة مش السرعة." }
-                ?: "ألغاز متنوعة. ركّز على الدقة مش السرعة.")
-            GoldButton("ابدأ الألغاز", Modifier.fillMaxWidth()) { goTactics(lesson?.theme ?: "mix") }
+            Small(lesson?.theme?.let { t("الدرس الحالي: ${lesson.title}. ركّز على الدقة مش السرعة.", "Current lesson: ${lesson.title}. Accuracy over speed.") }
+                ?: t("ألغاز متنوعة. ركّز على الدقة مش السرعة.", "Mixed puzzles. Accuracy over speed."))
+            GoldButton(t("ابدأ الألغاز", "Start puzzles"), Modifier.fillMaxWidth()) { goTactics(lesson?.theme ?: "mix") }
         }
 
         // 2. own mistakes
         Panel {
             RowSpaced {
-                H2("٢. راجع أخطاءك")
+                H2(t("٢. راجع أخطاءك", "2. Review your mistakes"))
                 Text(if (due == 0) "✓" else "$due", color = if (due == 0) Good else Gold)
             }
             Small(
                 when {
-                    Store.mistakes.isEmpty() -> "زامن ماتشاتك والمحرك هيطلّع الغلطات اللي عملتها ويحوّلها لألغاز."
-                    due == 0 -> "خلصت مراجعات النهارده. الغلطات بترجع لك على فترات (١، ٣، ٧، ١٤، ٣٠ يوم) لحد ما تتثبت."
-                    else -> "$due غلطة من ماتشاتك مستنياك. كل واحدة بتحلها صح بتبعد أكتر."
+                    Store.mistakes.isEmpty() -> t("زامن ماتشاتك والمحرك هيطلّع الغلطات اللي عملتها ويحوّلها لألغاز.", "Sync your games and the engine will turn your mistakes into puzzles.")
+                    due == 0 -> t("خلصت مراجعات النهارده. الغلطات بترجع لك على فترات (١، ٣، ٧، ١٤، ٣٠ يوم) لحد ما تتثبت.", "Today's reviews are done. Mistakes come back after 1, 3, 7, 14, 30 days until they stick.")
+                    else -> t("$due غلطة من ماتشاتك مستنياك. كل واحدة بتحلها صح بتبعد أكتر.", "$due mistakes from your games are waiting. Each one you solve comes back later.")
                 }
             )
-            if (due > 0) GoldButton("راجع دلوقتي", Modifier.fillMaxWidth(), onClick = goReview)
+            if (due > 0) GoldButton(t("راجع دلوقتي", "Review now"), Modifier.fillMaxWidth(), onClick = goReview)
         }
 
         // 3. one slow game
         Panel {
             RowSpaced {
-                H2("٣. ماتش ١٥+١٠")
+                H2(t("٣. ماتش ١٥+١٠", "3. One 15+10 game"))
                 Text(if (played) "✓" else "⭐", color = if (played) Good else Muted)
             }
-            Small("ماتش واحد بطيء أحسن من عشرة بلِتز. بعده حلّله بنفسك الأول، وبعدين زامن عشان المحرك يلقط غلطاتك.")
+            Small(t("ماتش واحد بطيء أحسن من عشرة بلِتز. بعده حلّله بنفسك الأول، وبعدين زامن عشان المحرك يلقط غلطاتك.", "One slow game beats ten blitz games. Analyse it yourself first, then sync so the engine catches your mistakes."))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GhostButton("Lichess", Modifier.weight(1f)) { ctx.open("https://lichess.org/") }
                 GhostButton("Chess.com", Modifier.weight(1f)) { ctx.open("https://www.chess.com/play/online") }
@@ -141,23 +141,23 @@ fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () ->
 
         // the thinking routine
         Panel {
-            H2("قبل كل نقلة", Gold)
-            Body("١. هو عمل إيه بنقلته؟ بيهدد إيه؟\n٢. عندي كش؟ أكل؟ تهديد؟\n٣. نقلتي دي بتسيب حاجة؟")
+            H2(t("قبل كل نقلة", "Before every move"), Gold)
+            Body(t("١. هو عمل إيه بنقلته؟ بيهدد إيه؟\n٢. عندي كش؟ أكل؟ تهديد؟\n٣. نقلتي دي بتسيب حاجة؟", "1. What did their move do? What does it threaten?\n2. Do I have a check, capture or threat?\n3. Does my move leave anything hanging?"))
         }
 
         // sync
         Panel {
             RowSpaced {
-                H2("المزامنة")
+                H2(t("المزامنة", "Sync"))
                 Text(
-                    if (Store.lastSync == 0L) "لسه" else SimpleDateFormat("d MMM HH:mm", Locale("ar")).format(Date(Store.lastSync)),
+                    if (Store.lastSync == 0L) t("لسه", "never") else SimpleDateFormat("d MMM HH:mm", if (Store.lang == "en") Locale.ENGLISH else Locale("ar")).format(Date(Store.lastSync)),
                     color = Muted, fontSize = 13.sp,
                 )
             }
-            if (running != null) Small(progressText ?: "جاري…", Gold)
+            if (running != null) Small(progressText ?: t("جاري…", "Working…"), Gold)
             else if (Store.syncMessage.isNotBlank()) Small(Store.syncMessage)
-            Small("التحليل التلقائي بيشتغل مرة في اليوم وانت بتشحن على Wi-Fi بس، عشان مايصرفش بطارية.")
-            GoldButton(if (running != null) "شغّال…" else "زامن وحلّل دلوقتي", Modifier.fillMaxWidth(), enabled = running == null) {
+            Small(t("التحليل التلقائي بيشتغل مرة في اليوم وانت بتشحن على Wi-Fi بس، عشان مايصرفش بطارية.", "Auto-analysis runs once a day, only while charging on Wi-Fi, so it never costs battery."))
+            GoldButton(if (running != null) t("شغّال…", "Running…") else t("زامن وحلّل دلوقتي", "Sync & analyse now"), Modifier.fillMaxWidth(), enabled = running == null) {
                 SyncWorker.runNow(ctx)
             }
         }

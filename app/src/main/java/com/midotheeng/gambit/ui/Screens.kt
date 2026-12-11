@@ -65,8 +65,8 @@ fun CourseScreen(modifier: Modifier, goTactics: (String) -> Unit, openLine: (Str
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        H1("المنهج")
-        Small("أربع مراحل بالترتيب. درس التكتيك بيخلص لما تحل ${Course.stages[0].lessons[1].target} لغز صح من نوعه. الدروس التانية بتفتح مصدر مجاني وانت اللي بتعلّم عليها.")
+        H1(t("المنهج", "Course"))
+        Small(t("أربع مراحل بالترتيب. درس التكتيك بيخلص لما تحل ${Course.stages[0].lessons[1].target} لغز صح من نوعه. الدروس التانية بتفتح مصدر مجاني وانت اللي بتعلّم عليها.", "Four stages, in order. A tactics lesson is done after ${Course.stages[0].lessons[1].target} correct puzzles of its theme. Other lessons open a free resource and you tick them yourself."))
         OpeningsPanel(openLine)
         Course.stages.forEach { stage ->
             Panel {
@@ -80,9 +80,9 @@ fun CourseScreen(modifier: Modifier, goTactics: (String) -> Unit, openLine: (Str
             }
         }
         Panel {
-            H2("مصادر للمتابعة", Gold)
-            Body("• John Bartholomew: سلسلة Chess Fundamentals و Climbing the Rating Ladder\n• Hanging Pawns: الافتتاحيات والخطط بشكل منظّم\n• GothamChess: للمتعة\n• كتاب Logical Chess Move by Move: بيشرح كل نقلة ليه اتلعبت\n• منهج Steps Method: كتب تمارين بالمستويات")
-            Small("الافتتاحيات: افتتاحية واحدة بالأبيض ورد واحد على e4 وواحد على d4. افهم الفكرة ومتحفظش.")
+            H2(t("مصادر للمتابعة", "Resources to follow"), Gold)
+            Body(t("• John Bartholomew: سلسلة Chess Fundamentals و Climbing the Rating Ladder\n• Hanging Pawns: الافتتاحيات والخطط بشكل منظّم\n• GothamChess: للمتعة\n• كتاب Logical Chess Move by Move: بيشرح كل نقلة ليه اتلعبت\n• منهج Steps Method: كتب تمارين بالمستويات", "• John Bartholomew: Chess Fundamentals and Climbing the Rating Ladder\n• Hanging Pawns: openings and plans, well organised\n• GothamChess: for fun\n• Logical Chess Move by Move: explains why every move is played\n• The Steps Method: workbooks by level"))
+            Small(t("الافتتاحيات: افتتاحية واحدة بالأبيض ورد واحد على e4 وواحد على d4. افهم الفكرة ومتحفظش.", "Openings: one opening with White, one reply to e4 and one to d4. Understand the ideas, don't memorise blindly."))
         }
     }
 }
@@ -92,12 +92,12 @@ private fun OpeningsPanel(openLine: (String, Boolean) -> Unit) {
     Panel {
         val learned = Openings.lines.count { Openings.learned(it.id) }
         RowSpaced {
-            H2("الافتتاحيات: ريبرتوارك", Gold)
+            H2(t("الافتتاحيات: ريبرتوارك", "Openings: your repertoire"), Gold)
             Text("$learned/${Openings.lines.size}", color = Muted)
         }
         Bar(learned / Openings.lines.size.toFloat())
-        Small("ريبرتوار واحد ثابت، مبني على المبادئ: الإيطالية بالأبيض، و1...e5 ضد e4، وجامبيت الوزير المرفوض ضد d4. اتعلّم خط، وبعدين سمّعه. الخطوط بترجعلك للتسميع على فترات، ولما تزامن ماتشاتك هقولك فين خرجت منها.")
-        Body("المبادئ قبل الحفظ:\n١. سيطر على السنتر بالعساكر والقطع\n٢. طوّر الحصنة والفيلة قبل الوزير\n٣. بيّت بدري\n٤. متحرّكش نفس القطعة مرتين من غير سبب\n٥. متاخدش عساكر وانت متأخر في التطوير")
+        Small(t("ريبرتوار واحد ثابت، مبني على المبادئ: الإيطالية بالأبيض، و1...e5 ضد e4، وجامبيت الوزير المرفوض ضد d4. اتعلّم خط، وبعدين سمّعه. الخطوط بترجعلك للتسميع على فترات، ولما تزامن ماتشاتك هقولك فين خرجت منها.", "One fixed, principle-based repertoire: the Italian with White, 1...e5 against e4, and the Queen's Gambit Declined against d4. Learn a line, then drill it. Lines come back for drills at intervals, and when you sync I'll show where you left them in your games."))
+        Body(t("المبادئ قبل الحفظ:\n١. سيطر على السنتر بالعساكر والقطع\n٢. طوّر الحصنة والفيلة قبل الوزير\n٣. بيّت بدري\n٤. متحرّكش نفس القطعة مرتين من غير سبب\n٥. متاخدش عساكر وانت متأخر في التطوير", "Principles before memorising:\n1. Control the centre with pawns and pieces\n2. Develop knights and bishops before the queen\n3. Castle early\n4. Don't move the same piece twice without a reason\n5. Don't grab pawns while behind in development"))
         Openings.groups.forEach { (g, title) ->
             Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
             Openings.lines.filter { it.group == g }.forEach { l ->
@@ -114,7 +114,7 @@ private fun OpeningsPanel(openLine: (String, Boolean) -> Unit) {
                         Small(l.why)
                     }
                     Text(
-                        when { !isLearned -> "اتعلّم"; isDue -> "سمّع"; else -> "تمام" },
+                        when { !isLearned -> t("اتعلّم", "Learn"); isDue -> t("سمّع", "Drill"); else -> t("تمام", "Done") },
                         color = when { !isLearned -> Gold; isDue -> Bad; else -> Good }, fontSize = 13.sp,
                     )
                 }
@@ -149,7 +149,7 @@ private fun LessonRow(l: Lesson, isCurrent: Boolean, goTactics: (String) -> Unit
                 modifier = Modifier.weight(1f),
             )
             if (l.theme != null) Text("${Course.solved(l).coerceAtMost(l.target)}/${l.target}", color = Muted, fontSize = 13.sp)
-            else Text("افتح ↗", color = Gold, fontSize = 13.sp)
+            else Text(t("افتح ↗", "Open ↗"), color = Gold, fontSize = 13.sp)
         }
         Small(l.why)
         if (l.theme != null && !done) Bar(Course.solved(l) / l.target.toFloat())
@@ -158,10 +158,10 @@ private fun LessonRow(l: Lesson, isCurrent: Boolean, goTactics: (String) -> Unit
 
 // ======================= Progress =======================
 
-private val ratingNames = linkedMapOf(
-    "li_rapid" to "Lichess رابيد", "li_blitz" to "Lichess بلِتز", "li_classical" to "Lichess كلاسيك",
-    "li_puzzle" to "Lichess ألغاز", "cc_rapid" to "Chess.com رابيد", "cc_blitz" to "Chess.com بلِتز",
-    "cc_daily" to "Chess.com يومي", "cc_tactics" to "Chess.com ألغاز (أعلى)",
+private val ratingNames get() = linkedMapOf(
+    "li_rapid" to t("Lichess رابيد", "Lichess rapid"), "li_blitz" to t("Lichess بلِتز", "Lichess blitz"), "li_classical" to t("Lichess كلاسيك", "Lichess classical"),
+    "li_puzzle" to t("Lichess ألغاز", "Lichess puzzles"), "cc_rapid" to t("Chess.com رابيد", "Chess.com rapid"), "cc_blitz" to t("Chess.com بلِتز", "Chess.com blitz"),
+    "cc_daily" to t("Chess.com يومي", "Chess.com daily"), "cc_tactics" to t("Chess.com ألغاز (أعلى)", "Chess.com puzzles (best)"),
 )
 
 @Composable
@@ -171,12 +171,12 @@ fun ProgressScreen(modifier: Modifier) {
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        H1("تقدّمي")
+        H1(t("تقدّمي", "Progress"))
 
         Panel {
-            H2("التقييمات", Gold)
+            H2(t("التقييمات", "Ratings"), Gold)
             val keys = ratingNames.keys.filter { Store.latestRating(it) != null }
-            if (keys.isEmpty()) Small("زامن من صفحة اليوم عشان أجيب تقييماتك من الموقعين.")
+            if (keys.isEmpty()) Small(t("زامن من صفحة اليوم عشان أجيب تقييماتك من الموقعين.", "Sync from Today to fetch your ratings from both sites."))
             keys.forEach { k ->
                 val now = Store.latestRating(k)!!
                 val first = Store.firstRating(k)!!
@@ -193,39 +193,39 @@ fun ProgressScreen(modifier: Modifier) {
                 Store.ratings.count { k in it.values } >= 2
             }
             if (chartKey != null) {
-                Small("${ratingNames[chartKey]} مع الوقت")
+                Small(t("${ratingNames[chartKey]} مع الوقت", "${ratingNames[chartKey]} over time"))
                 RatingChart(Store.ratings.mapNotNull { it.values[chartKey] })
             }
         }
 
         Panel {
-            H2("التمرين", Gold)
+            H2(t("التمرين", "Training"), Gold)
             val solved = Store.themes.values.sumOf { it[0] }
             val tried = Store.themes.values.sumOf { it[1] }
-            Stat("السلسلة الحالية", "🔥 ${Store.streak()} يوم")
-            Stat("أطول سلسلة", "${Store.bestStreak} يوم")
-            Stat("ألغاز اتحلّت", "$solved")
-            Stat("الدقة", if (tried == 0) "—" else "${solved * 100 / tried}%")
-            Stat("أيام اتمرنت فيها", "${Store.days.count { it.value.tacticsTried > 0 || it.value.reviews > 0 }}")
+            Stat(t("السلسلة الحالية", "Current streak"), t("🔥 ${Store.streak()} يوم", "🔥 ${Store.streak()} days"))
+            Stat(t("أطول سلسلة", "Best streak"), t("${Store.bestStreak} يوم", "${Store.bestStreak} days"))
+            Stat(t("ألغاز اتحلّت", "Puzzles solved"), "$solved")
+            Stat(t("الدقة", "Accuracy"), if (tried == 0) "—" else "${solved * 100 / tried}%")
+            Stat(t("أيام اتمرنت فيها", "Days trained"), "${Store.days.count { it.value.tacticsTried > 0 || it.value.reviews > 0 }}")
         }
 
         Panel {
-            H2("غلطاتك", Gold)
+            H2(t("غلطاتك", "Your mistakes"), Gold)
             val ms = synchronized(Store) { Store.mistakes.toList() }
-            Stat("غلطات متسجلة", "${ms.size}")
-            Stat("اتثبتت (مراجعة ٣ مرات صح)", "${ms.count { it.box >= 3 }}")
+            Stat(t("غلطات متسجلة", "Saved mistakes"), "${ms.size}")
+            Stat(t("اتثبتت (مراجعة ٣ مرات صح)", "Mastered (3 correct reviews)"), "${ms.count { it.box >= 3 }}")
             if (ms.isNotEmpty()) {
                 val byPhase = ms.groupingBy { it.phase }.eachCount()
-                val names = mapOf("opening" to "الافتتاح", "middlegame" to "وسط الماتش", "endgame" to "النهاية")
-                names.forEach { (k, n) -> Stat("في $n", "${byPhase[k] ?: 0}") }
+                val names = mapOf("opening" to t("الافتتاح", "the opening"), "middlegame" to t("وسط الماتش", "the middlegame"), "endgame" to t("النهاية", "the endgame"))
+                names.forEach { (k, n) -> Stat(t("في $n", "In $n"), "${byPhase[k] ?: 0}") }
                 val worst = byPhase.maxByOrNull { it.value }?.key
-                if (worst != null) Small("أغلب غلطاتك في ${names[worst]}. ده المكان اللي هيرفع مستواك أسرع.", Gold)
+                if (worst != null) Small(t("أغلب غلطاتك في ${names[worst]}. ده المكان اللي هيرفع مستواك أسرع.", "Most of your mistakes are in ${names[worst]}. That's where you'll improve fastest."), Gold)
             }
         }
 
         Panel {
-            H2("آخر ماتشات", Gold)
-            if (Store.games.isEmpty()) Small("لسه مفيش ماتشات متزامنة.")
+            H2(t("آخر ماتشات", "Recent games"), Gold)
+            if (Store.games.isEmpty()) Small(t("لسه مفيش ماتشات متزامنة.", "No synced games yet."))
             synchronized(Store) { Store.games.take(12) }.forEach { g ->
                 RowSpaced {
                     Text(
@@ -233,7 +233,7 @@ fun ProgressScreen(modifier: Modifier) {
                         color = when (g.result) { "W" -> Good; "L" -> Bad; else -> Muted },
                         modifier = Modifier.weight(1f),
                     )
-                    Small("${g.site} • ${g.speed}" + if (g.mistakes >= 0) " • ${g.mistakes} غلطة" else "")
+                    Small("${g.site} • ${g.speed}" + if (g.mistakes >= 0) t(" • ${g.mistakes} غلطة", " • ${g.mistakes} mistakes") else "")
                 }
             }
         }
@@ -278,40 +278,47 @@ fun SettingsDialog(onClose: () -> Unit) {
     var diff by remember { mutableStateOf(Store.difficulty) }
     var target by remember { mutableStateOf(Store.dailyTarget.toString()) }
     var strength by remember { mutableStateOf(Store.analysisMs) }
+    var lang by remember { mutableStateOf(Store.lang) }
 
     AlertDialog(
         onDismissRequest = onClose,
         containerColor = Color(0xFF151515),
-        title = { Text("الإعدادات") },
+        title = { Text(t("الإعدادات", "Settings")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(li, { li = it }, label = { Text("اسمك على Lichess") }, singleLine = true)
-                OutlinedTextField(cc, { cc = it }, label = { Text("اسمك على Chess.com") }, singleLine = true)
-                OutlinedTextField(
-                    target, { target = it.filter(Char::isDigit).take(2) },
-                    label = { Text("عدد الألغاز في اليوم") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                )
-                Small("صعوبة الألغاز")
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("easier" to "أسهل", "normal" to "عادي", "harder" to "أصعب").forEach { (k, n) ->
-                        FilterChip(diff == k, { diff = k }, { Text(n) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.Black))
+                    listOf("ar" to "العربية", "en" to "English").forEach { (k, n) ->
+                        FilterChip(lang == k, { lang = k }, { Text(n) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White))
                     }
                 }
-                Small("دقة التحليل (أدق = بطارية أكتر)")
+                OutlinedTextField(li, { li = it }, label = { Text(t("اسمك على Lichess", "Lichess username")) }, singleLine = true)
+                OutlinedTextField(cc, { cc = it }, label = { Text(t("اسمك على Chess.com", "Chess.com username")) }, singleLine = true)
+                OutlinedTextField(
+                    target, { target = it.filter(Char::isDigit).take(2) },
+                    label = { Text(t("عدد الألغاز في اليوم", "Puzzles per day")) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                Small(t("صعوبة الألغاز", "Puzzle difficulty"))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(100 to "سريع", 150 to "عادي", 300 to "دقيق").forEach { (k, n) ->
+                    listOf("easier" to t("أسهل", "Easier"), "normal" to t("عادي", "Normal"), "harder" to t("أصعب", "Harder")).forEach { (k, n) ->
+                        FilterChip(diff == k, { diff = k }, { Text(n) },
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White))
+                    }
+                }
+                Small(t("دقة التحليل (أدق = بطارية أكتر)", "Analysis depth (deeper = more battery)"))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(100 to t("سريع", "Fast"), 150 to t("عادي", "Normal"), 300 to t("دقيق", "Deep")).forEach { (k, n) ->
                         FilterChip(strength == k, { strength = k }, { Text(n) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.Black))
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White))
                     }
                 }
                 RowSpaced {
                     Column(Modifier.weight(1f)) {
-                        Text("مزامنة تلقائية")
-                        Small("مرة في اليوم، وانت بتشحن على Wi-Fi بس")
+                        Text(t("مزامنة تلقائية", "Auto sync"))
+                        Small(t("مرة في اليوم، وانت بتشحن على Wi-Fi بس", "Once a day, only while charging on Wi-Fi"))
                     }
-                    Switch(auto, { auto = it }, colors = SwitchDefaults.colors(checkedTrackColor = Gold))
+                    Switch(auto, { auto = it }, colors = SwitchDefaults.colors(checkedTrackColor = Gold, checkedThumbColor = Color.White))
                 }
             }
         },
@@ -323,10 +330,11 @@ fun SettingsDialog(onClose: () -> Unit) {
                 Store.analysisMs = strength
                 Store.dailyTarget = (target.toIntOrNull() ?: 10).coerceIn(3, 50)
                 Store.autoSync = auto
+                Store.lang = lang
                 SyncWorker.schedule(ctx)
                 onClose()
-            }) { Text("حفظ", color = Gold) }
+            }) { Text(t("حفظ", "Save"), color = Gold) }
         },
-        dismissButton = { TextButton(onClose) { Text("إلغاء", color = Muted) } },
+        dismissButton = { TextButton(onClose) { Text(t("إلغاء", "Cancel"), color = Muted) } },
     )
 }

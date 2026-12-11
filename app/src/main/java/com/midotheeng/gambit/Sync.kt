@@ -33,7 +33,7 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         Store.init(applicationContext)
         val maxGames = 12
         try {
-            progress("بجيب الماتشات…")
+            progress(t("بجيب الماتشات…", "Fetching games…"))
             val errors = mutableListOf<String>()
             val fetched = mutableListOf<FullGame>()
             runCatching { fetched += Sources.lichessGames(Store.lichessUser) }.onFailure { errors += "Lichess" }
@@ -78,8 +78,8 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                     pending.forEachIndexed { gi, g ->
                         engine.newGame()
                         val side = if (g.rec.userWhite) 1 else -1
-                        val found = MistakeFinder.find(g.start, g.moves, side, engine, 6) { d, t ->
-                            setProgressAsync(workDataOf("p" to "بحلل ماتش ${gi + 1} من ${pending.size} • نقلة $d/$t"))
+                        val found = MistakeFinder.find(g.start, g.moves, side, engine, 6) { d, tot ->
+                            setProgressAsync(workDataOf("p" to t("بحلل ماتش ${gi + 1} من ${pending.size} • نقلة $d/$tot", "Analysing game ${gi + 1} of ${pending.size} • move $d/$tot")))
                         }
                         synchronized(Store) {
                             found.forEach { f ->
@@ -104,20 +104,20 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 }
             }
 
-            progress("بجيب التقييمات…")
+            progress(t("بجيب التقييمات…", "Fetching ratings…"))
             val r = Sources.ratings(Store.lichessUser, Store.chesscomUser)
             synchronized(Store) { Store.addRatings(r) }
 
             Store.lastSync = System.currentTimeMillis()
             Store.syncMessage = buildString {
-                append("${fresh.size} ماتش جديد • $added غلطة اتضافت للمراجعة")
-                if (bin == null && pending.isNotEmpty()) append(" • المحرك مش موجود على الجهاز ده")
-                if (errors.isNotEmpty()) append(" • تعذّر الاتصال بـ ${errors.joinToString(" و ")}")
+                append(t("${fresh.size} ماتش جديد • $added غلطة اتضافت للمراجعة", "${fresh.size} new games • $added mistakes added for review"))
+                if (bin == null && pending.isNotEmpty()) append(t(" • المحرك مش موجود على الجهاز ده", " • engine not available on this device"))
+                if (errors.isNotEmpty()) append(t(" • تعذّر الاتصال بـ ${errors.joinToString(" و ")}", " • couldn't reach ${errors.joinToString(" and ")}"))
             }
             Store.save()
             Result.success()
         } catch (e: Exception) {
-            Store.syncMessage = "حصلت مشكلة في المزامنة: ${e.message}"
+            Store.syncMessage = t("حصلت مشكلة في المزامنة: ${e.message}", "Sync failed: ${e.message}")
             Result.retry()
         }
     }

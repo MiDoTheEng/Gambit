@@ -1,264 +1,264 @@
 # Gambit opening repertoire.
-# @id|side(w/b)|group|name|why
-# then one SAN move per line, optional " :: note". Blank line ends a line.
+# @id|side(w/b)|group|name_ar|why_ar|name_en|why_en
+# then one SAN move per line, optional " :: arabic note || english note". Blank line ends a line.
 
-@b-scholar|b|black-e4|ضد مات الراعي|أشهر فخ في الماتشات تحت ١٢٠٠. لازم تعرف تدافع عنه وتطلع أحسن.
-e4 :: الأبيض بيحتل السنتر.
-e5 :: وإحنا كمان. عسكري في السنتر بيفتح الطريق للفيل والوزير.
-Bc4 :: الفيل بيبص على f7، أضعف مربع عندنا لأن الملك بس اللي حاميه.
-Nc6 :: نطوّر ونحمي e5.
-Qh5 :: تهديد مات: Qxf7#. الوزير والفيل الاتنين على f7.
-g6 :: نقفل على الوزير ونهدده في نفس الوقت. (أوعى Nf6؟؟ عشان Qxf7#)
-Qf3 :: لسه مهدد f7 تاني.
-Nf6 :: نحمي f7 ونطوّر. الأبيض طلّع وزيره بدري وهيضيّع وقت، وإحنا بنطوّر.
+@b-scholar|b|black-e4|ضد مات الراعي|أشهر فخ في الماتشات تحت ١٢٠٠. لازم تعرف تدافع عنه وتطلع أحسن.|Against Scholar's Mate|The most common trap under 1200. Know how to defend it and come out better.
+e4 :: الأبيض بيحتل السنتر. || White takes the centre.
+e5 :: وإحنا كمان. عسكري في السنتر بيفتح الطريق للفيل والوزير. || So do we. A centre pawn opens lines for the bishop and queen.
+Bc4 :: الفيل بيبص على f7، أضعف مربع عندنا لأن الملك بس اللي حاميه. || The bishop eyes f7, our weakest square: only the king defends it.
+Nc6 :: نطوّر ونحمي e5. || Develop and defend e5.
+Qh5 :: تهديد مات: Qxf7#. الوزير والفيل الاتنين على f7. || Threatening Qxf7# with queen and bishop both on f7.
+g6 :: نقفل على الوزير ونهدده في نفس الوقت. (أوعى Nf6؟؟ عشان Qxf7#) || Block and hit the queen at the same time. (Never Nf6?? because of Qxf7#)
+Qf3 :: لسه مهدد f7 تاني. || Still eyeing f7.
+Nf6 :: نحمي f7 ونطوّر. الأبيض طلّع وزيره بدري وهيضيّع وقت، وإحنا بنطوّر. || Cover f7 and develop. White brought the queen out early and will lose time; we keep developing.
 
-@b-italian|b|black-e4|ضد الإيطالية|أكتر افتتاحية هتقابلها بالأسود. بنرد بنفس الفكرة: تطوير وسنتر وتبييت.
+@b-italian|b|black-e4|ضد الإيطالية|أكتر افتتاحية هتقابلها بالأسود. بنرد بنفس الفكرة: تطوير وسنتر وتبييت.|Against the Italian|The opening you'll meet most as Black. We answer with the same ideas: develop, centre, castle.
 e4
 e5
-Nf3 :: بيهاجم e5.
-Nc6 :: نحميه ونطوّر حصان.
-Bc4 :: الفيل على أقوى قطر، بيبص على f7.
-Bc5 :: نفس الفكرة بالظبط: فيلنا بيبص على f2.
-c3 :: الأبيض بيجهّز d4 عشان ياخد السنتر كله.
-Nf6 :: نطوّر ونضغط على e4.
-d3 :: لعب هادي: بيحمي e4.
-d6 :: نحمي e5 ونفتح طريق للفيل الأبيض.
+Nf3 :: بيهاجم e5. || Attacks e5.
+Nc6 :: نحميه ونطوّر حصان. || Defend it while developing a knight.
+Bc4 :: الفيل على أقوى قطر، بيبص على f7. || The bishop on its best diagonal, eyeing f7.
+Bc5 :: نفس الفكرة بالظبط: فيلنا بيبص على f2. || Same idea exactly: our bishop eyes f2.
+c3 :: الأبيض بيجهّز d4 عشان ياخد السنتر كله. || White prepares d4 to take the whole centre.
+Nf6 :: نطوّر ونضغط على e4. || Develop and pressure e4.
+d3 :: لعب هادي: بيحمي e4. || A quiet move defending e4.
+d6 :: نحمي e5 ونفتح طريق للفيل الأبيض. || Support e5 and open the light-squared bishop.
 O-O
-O-O :: الملك في أمان. دلوقتي الماتش بيبتدي: خطتنا a6 وBa7 عشان نحمي الفيل، وبعدين نلعب في النص.
+O-O :: الملك في أمان. دلوقتي الماتش بيبتدي: خطتنا a6 وBa7 عشان نحمي الفيل، وبعدين نلعب في النص. || King safe. Now the game starts: our plan is a6 and Ba7 to keep the bishop, then play in the centre.
 
-@b-ruy|b|black-e4|ضد الإسبانية (روي لوبيز)|أعرق افتتاحية في الشطرنج. الفيل بيضغط على الحصان اللي حامي e5.
+@b-ruy|b|black-e4|ضد الإسبانية (روي لوبيز)|أعرق افتتاحية في الشطرنج. الفيل بيضغط على الحصان اللي حامي e5.|Against the Ruy Lopez|The oldest classic. The bishop pressures the knight that defends e5.
 e4
 e5
 Nf3
 Nc6
-Bb5 :: الفيل بيهاجم الحصان اللي حامي e5.
-a6 :: نسأل الفيل: هتاخد ولا هترجع؟
-Ba4 :: رجع (لو أخد شوف خط "التبادل").
-Nf6 :: نطوّر ونهاجم e4.
-O-O :: الأبيض سايب e4 لأن لو أخدناه Re1 بيرجّعه.
-Be7 :: نطوّر بهدوء ونجهّز التبييت.
-Re1 :: دلوقتي e4 محمي بجد.
-b5 :: نطرد الفيل من على الحصان.
+Bb5 :: الفيل بيهاجم الحصان اللي حامي e5. || The bishop attacks the knight defending e5.
+a6 :: نسأل الفيل: هتاخد ولا هترجع؟ || Ask the bishop: take or retreat?
+Ba4 :: رجع (لو أخد شوف خط "التبادل"). || It retreats (if it takes, see the Exchange line).
+Nf6 :: نطوّر ونهاجم e4. || Develop and attack e4.
+O-O :: الأبيض سايب e4 لأن لو أخدناه Re1 بيرجّعه. || White leaves e4 because if we take it, Re1 wins it back.
+Be7 :: نطوّر بهدوء ونجهّز التبييت. || Calm development, preparing to castle.
+Re1 :: دلوقتي e4 محمي بجد. || Now e4 is really defended.
+b5 :: نطرد الفيل من على الحصان. || Kick the bishop off the knight.
 Bb3
-d6 :: نحمي e5 ونفتح للفيل الأبيض.
-c3 :: الأبيض بيجهّز d4.
-O-O :: تطوير كامل. خطتنا بعدين Na5 عشان نطرد الفيل القوي.
+d6 :: نحمي e5 ونفتح للفيل الأبيض. || Support e5 and free the light-squared bishop.
+c3 :: الأبيض بيجهّز d4. || White prepares d4.
+O-O :: تطوير كامل. خطتنا بعدين Na5 عشان نطرد الفيل القوي. || Fully developed. Later Na5 to chase White's strong bishop.
 
-@b-ruy-exch|b|black-e4|الإسبانية: خط التبادل|لما الأبيض ياخد الحصان على طول. مش خطر، بس لازم تعرف تحمي e5.
+@b-ruy-exch|b|black-e4|الإسبانية: خط التبادل|لما الأبيض ياخد الحصان على طول. مش خطر، بس لازم تعرف تحمي e5.|Ruy Lopez: Exchange line|When White takes the knight straight away. Not dangerous, but you must know how to hold e5.
 e4
 e5
 Nf3
 Nc6
 Bb5
 a6
-Bxc6 :: الأبيض بيدّي الفيل في الحصان.
-dxc6 :: ناخد بعسكري d عشان نفتح الخط للوزير والفيل.
-O-O :: لو كان أخد e5 دلوقتي، Qd4 بترجّع العسكري.
-f6 :: نحمي e5 بعسكري. فيلينا هما ميزتنا في الماتش ده.
+Bxc6 :: الأبيض بيدّي الفيل في الحصان. || White gives the bishop for the knight.
+dxc6 :: ناخد بعسكري d عشان نفتح الخط للوزير والفيل. || Take with the d-pawn to open lines for queen and bishop.
+O-O :: لو كان أخد e5 دلوقتي، Qd4 بترجّع العسكري. || Had White taken e5 now, Qd4 would win the pawn back.
+f6 :: نحمي e5 بعسكري. فيلينا هما ميزتنا في الماتش ده. || Defend e5 with a pawn. Our two bishops are our trump in this game.
 
-@b-scotch|b|black-e4|ضد الاسكتلندية|الأبيض بيفتح السنتر بدري بـ d4.
+@b-scotch|b|black-e4|ضد الاسكتلندية|الأبيض بيفتح السنتر بدري بـ d4.|Against the Scotch|White opens the centre early with d4.
 e4
 e5
 Nf3
 Nc6
-d4 :: بيهاجم e5 على طول.
-exd4 :: ناخد. مفيش داعي نسيب الأبيض يكسب مساحة.
+d4 :: بيهاجم e5 على طول. || Hits e5 right away.
+exd4 :: ناخد. مفيش داعي نسيب الأبيض يكسب مساحة. || Take. No reason to let White gain space.
 Nxd4
-Nf6 :: نطوّر ونهاجم e4.
-Nxc6 :: الأبيض بيبدّل.
-bxc6 :: ناخد ناحية السنتر.
-e5 :: بيطرد الحصان.
-Qe7 :: نثبّت العسكري على الوزير ونستعد نرجع.
+Nf6 :: نطوّر ونهاجم e4. || Develop and attack e4.
+Nxc6 :: الأبيض بيبدّل. || White trades.
+bxc6 :: ناخد ناحية السنتر. || Recapture towards the centre.
+e5 :: بيطرد الحصان. || Kicks the knight.
+Qe7 :: نثبّت العسكري على الوزير ونستعد نرجع. || Pin the pawn to the queen and prepare to retreat.
 Qe2
-Nd5 :: الحصان في مربع حلو في النص.
-c4 :: بيطرده تاني.
-Ba6 :: نثبّت c4 على الوزير. القطع كلها شغالة.
+Nd5 :: الحصان في مربع حلو في النص. || The knight sits on a good central square.
+c4 :: بيطرده تاني. || Kicks it again.
+Ba6 :: نثبّت c4 على الوزير. القطع كلها شغالة. || Pin c4 to the queen. Every piece is working.
 
-@b-kings-gambit|b|black-e4|ضد جامبيت الملك|الأبيض بيضحي بعسكري f عشان يهاجم. الرد بالسنتر.
+@b-kings-gambit|b|black-e4|ضد جامبيت الملك|الأبيض بيضحي بعسكري f عشان يهاجم. الرد بالسنتر.|Against the King's Gambit|White sacrifices the f-pawn to attack. Answer in the centre.
 e4
 e5
-f4 :: الجامبيت: بيعرض عسكري f.
-d5 :: الرد الأقوى ببساطة: نضرب في السنتر بدل ما ناخد.
+f4 :: الجامبيت: بيعرض عسكري f. || The gambit: the f-pawn is offered.
+d5 :: الرد الأقوى ببساطة: نضرب في السنتر بدل ما ناخد. || The simplest strong answer: strike in the centre instead of taking.
 exd5
-exf4 :: دلوقتي ناخد. ملك الأبيض بقى مكشوف شوية.
-Nf3 :: بيمنع Qh4+.
-Nf6 :: نطوّر ونستعد ناخد d5. اللعب سهل ليك من هنا.
+exf4 :: دلوقتي ناخد. ملك الأبيض بقى مكشوف شوية. || Now we take. White's king is a little exposed.
+Nf3 :: بيمنع Qh4+. || Stops Qh4+.
+Nf6 :: نطوّر ونستعد ناخد d5. اللعب سهل ليك من هنا. || Develop and get ready to win d5. Easy to play from here.
 
-@b-vienna|b|black-e4|ضد الفيينا|الأبيض بيطلّع الحصان على c3 ومحضّر f4.
+@b-vienna|b|black-e4|ضد الفيينا|الأبيض بيطلّع الحصان على c3 ومحضّر f4.|Against the Vienna|White puts the knight on c3 and prepares f4.
 e4
 e5
 Nc3
-Nf6 :: نطوّر ونضغط على e4.
-f4 :: جامبيت الفيينا.
-d5 :: نفس الفكرة: ضربة في السنتر.
+Nf6 :: نطوّر ونضغط على e4. || Develop and pressure e4.
+f4 :: جامبيت الفيينا. || The Vienna Gambit.
+d5 :: نفس الفكرة: ضربة في السنتر. || Same idea: hit the centre.
 fxe5
-Nxe4 :: الحصان في النص.
+Nxe4 :: الحصان في النص. || The knight lands in the centre.
 Nf3
-Be7 :: نطوّر ونبيّت. خطتنا O-O وبعدين c5 أو f6.
+Be7 :: نطوّر ونبيّت. خطتنا O-O وبعدين c5 أو f6. || Develop and castle. Plan: O-O then c5 or f6.
 
-@b-qgd|b|black-d4|ضد جامبيت الوزير: المرفوض|أصلب دفاع ضد d4. بنحافظ على السنتر وبنطوّر بهدوء.
+@b-qgd|b|black-d4|ضد جامبيت الوزير: المرفوض|أصلب دفاع ضد d4. بنحافظ على السنتر وبنطوّر بهدوء.|Queen's Gambit Declined|The most solid defence to d4. Hold the centre and develop calmly.
 d4
-d5 :: نوقف العسكري في السنتر.
-c4 :: الجامبيت: بيعرض العسكري عشان ياخد السنتر.
-e6 :: نرفض ونحمي d5 بعسكري. السنتر بتاعنا ثابت.
+d5 :: نوقف العسكري في السنتر. || Stop the pawn in the centre.
+c4 :: الجامبيت: بيعرض العسكري عشان ياخد السنتر. || The gambit: a pawn offered for the centre.
+e6 :: نرفض ونحمي d5 بعسكري. السنتر بتاعنا ثابت. || Decline and support d5 with a pawn. Our centre stays solid.
 Nc3
 Nf6
-Bg5 :: بيثبّت الحصان على الوزير.
-Be7 :: نفك التثبيت ونجهّز التبييت.
+Bg5 :: بيثبّت الحصان على الوزير. || Pins the knight to the queen.
+Be7 :: نفك التثبيت ونجهّز التبييت. || Break the pin and prepare to castle.
 e3
 O-O
 Nf3
-h6 :: نسأل الفيل.
+h6 :: نسأل الفيل. || Question the bishop.
 Bh4
-b6 :: خطة تارتاكوفر: الفيل الأبيض يطلع على b7 ويبص على القطر الكبير.
+b6 :: خطة تارتاكوفر: الفيل الأبيض يطلع على b7 ويبص على القطر الكبير. || Tartakower plan: the light bishop goes to b7, on the long diagonal.
 
-@b-qgd-exch|b|black-d4|المرفوض: خط التبادل|لما الأبيض يبدّل على d5. الماتش بيبقى هادي وفيه خطط واضحة.
+@b-qgd-exch|b|black-d4|المرفوض: خط التبادل|لما الأبيض يبدّل على d5. الماتش بيبقى هادي وفيه خطط واضحة.|QGD: Exchange line|When White trades on d5. A calm game with clear plans.
 d4
 d5
 c4
 e6
 Nc3
 Nf6
-cxd5 :: التبادل.
-exd5 :: ناخد بعسكري e فيفتح الطريق لفيلنا الأبيض.
+cxd5 :: التبادل. || The exchange.
+exd5 :: ناخد بعسكري e فيفتح الطريق لفيلنا الأبيض. || Recapture with the e-pawn, freeing our light-squared bishop.
 Bg5
 Be7
 e3
-c6 :: نقوّي d5 ونعمل للوزير مربع c7.
+c6 :: نقوّي d5 ونعمل للوزير مربع c7. || Reinforce d5 and give the queen c7.
 Bd3
 Nbd7
 Qc2
-O-O :: تطوير كامل. خطتنا Re8 وNf8 وبعدين نهاجم على جنب الملك.
+O-O :: تطوير كامل. خطتنا Re8 وNf8 وبعدين نهاجم على جنب الملك. || Fully developed. Plan: Re8, Nf8, then play on the kingside.
 
-@b-london|b|black-d4|ضد نظام لندن|أكتر سيستم هتقابله أونلاين. نفس الإعداد كل مرة، فلازم يبقى عندك رد جاهز.
+@b-london|b|black-d4|ضد نظام لندن|أكتر سيستم هتقابله أونلاين. نفس الإعداد كل مرة، فلازم يبقى عندك رد جاهز.|Against the London System|The system you'll meet most online. Same setup every time, so have your answer ready.
 d4
 d5
-Bf4 :: لندن: الفيل بيطلع قبل e3.
+Bf4 :: لندن: الفيل بيطلع قبل e3. || The London: the bishop comes out before e3.
 Nf6
 e3
-c5 :: نضرب في السنتر من الجنب. ده أحسن رد ضد لندن.
-c3 :: بيحمي d4.
-Nc6 :: نزوّد الضغط على d4.
+c5 :: نضرب في السنتر من الجنب. ده أحسن رد ضد لندن. || Hit the centre from the side. The best answer to the London.
+c3 :: بيحمي d4. || Supports d4.
+Nc6 :: نزوّد الضغط على d4. || More pressure on d4.
 Nd2
 e6
 Ngf3
-Bd6 :: بنعرض نبدّل الفيلة: فيل لندن هو أحسن قطعة عند الأبيض.
+Bd6 :: بنعرض نبدّل الفيلة: فيل لندن هو أحسن قطعة عند الأبيض. || Offer a bishop trade: the London bishop is White's best piece.
 Bg3
 O-O
-Bd3 :: كده إحنا متطورين كويس وجاهزين نلعب في السنتر.
+Bd3 :: كده إحنا متطورين كويس وجاهزين نلعب في السنتر. || We're well developed and ready to play in the centre.
 
-@b-d4-nf3|b|black-d4|ضد d4 مع Nf3|لما الأبيض يتأخر في c4. بنلعب نفس إعدادنا وبنرجع لنفس الأفكار.
+@b-d4-nf3|b|black-d4|ضد d4 مع Nf3|لما الأبيض يتأخر في c4. بنلعب نفس إعدادنا وبنرجع لنفس الأفكار.|Against d4 with Nf3|When White delays c4. Same setup, same ideas.
 d4
 d5
 Nf3
 Nf6
-c4 :: رجعنا لجامبيت الوزير.
-e6 :: نفس ردّنا.
+c4 :: رجعنا لجامبيت الوزير. || Back to the Queen's Gambit.
+e6 :: نفس ردّنا. || Our usual reply.
 Nc3
-Be7 :: نفس أفكار المرفوض: O-O وبعدين خطة b6 أو c5.
+Be7 :: نفس أفكار المرفوض: O-O وبعدين خطة b6 أو c5. || QGD ideas: O-O, then b6 or c5.
 
-@w-italian|w|white|الإيطالية: جوكو بيانو|افتتاحيتك بالأبيض. بتعلّمك أهم مبادئ الشطرنج: سنتر وتطوير وتبييت.
-e4 :: ناخد السنتر ونفتح الطريق للفيل والوزير.
+@w-italian|w|white|الإيطالية: جوكو بيانو|افتتاحيتك بالأبيض. بتعلّمك أهم مبادئ الشطرنج: سنتر وتطوير وتبييت.|Italian: Giuoco Piano|Your White opening. It teaches the core principles: centre, development, castling.
+e4 :: ناخد السنتر ونفتح الطريق للفيل والوزير. || Take the centre and open lines for bishop and queen.
 e5
-Nf3 :: نطوّر ونهاجم e5.
+Nf3 :: نطوّر ونهاجم e5. || Develop and attack e5.
 Nc6
-Bc4 :: الفيل على أقوى قطر، بيبص على f7.
+Bc4 :: الفيل على أقوى قطر، بيبص على f7. || The bishop on its best diagonal, eyeing f7.
 Bc5
-c3 :: نجهّز d4 عشان ناخد السنتر.
+c3 :: نجهّز d4 عشان ناخد السنتر. || Prepare d4 to take the centre.
 Nf6
-d3 :: نحمي e4 بهدوء. (جوكو بيانيسيمو: لعب هادي بخطط واضحة)
+d3 :: نحمي e4 بهدوء. (جوكو بيانيسيمو: لعب هادي بخطط واضحة) || Calmly defend e4. (Giuoco Pianissimo: quiet play, clear plans)
 d6
 O-O
 O-O
-Re1 :: الطابية ورا e4.
+Re1 :: الطابية ورا e4. || The rook backs up e4.
 a6
-Bb3 :: نحمي الفيل من Na5 أو d5 بعدين.
+Bb3 :: نحمي الفيل من Na5 أو d5 بعدين. || Keep the bishop safe from Na5 or d5 later.
 Ba7
-Nbd2 :: الخطة: Nf1 وNg3، وبعدين نهاجم على جنب الملك أو نلعب d4.
+Nbd2 :: الخطة: Nf1 وNg3، وبعدين نهاجم على جنب الملك أو نلعب d4. || Plan: Nf1 and Ng3, then attack on the kingside or play d4.
 
-@w-two-knights|w|white|الإيطالية ضد الحصانين|لما الأسود يلعب Nf6 بدل Bc5. بنكمّل بهدوء ومنروحش لتعقيدات.
+@w-two-knights|w|white|الإيطالية ضد الحصانين|لما الأسود يلعب Nf6 بدل Bc5. بنكمّل بهدوء ومنروحش لتعقيدات.|Italian vs Two Knights|When Black plays Nf6 instead of Bc5. Stay calm and avoid complications.
 e4
 e5
 Nf3
 Nc6
 Bc4
-Nf6 :: الأسود بيهاجم e4.
-d3 :: نحميه ببساطة.
+Nf6 :: الأسود بيهاجم e4. || Black attacks e4.
+d3 :: نحميه ببساطة. || Simply defend it.
 Be7
 O-O
 O-O
 Re1
 d6
-c3 :: نفس الخطة: Nbd2 وNf1 وBb3.
+c3 :: نفس الخطة: Nbd2 وNf1 وBb3. || Same plan: Nbd2, Nf1, Bb3.
 
-@w-alapin|w|white|ضد الصقلية: ألابين|بدل ما تحفظ نظرية الصقلية الضخمة، c3 بيبني سنتر ببساطة.
+@w-alapin|w|white|ضد الصقلية: ألابين|بدل ما تحفظ نظرية الصقلية الضخمة، c3 بيبني سنتر ببساطة.|Sicilian: Alapin|Instead of memorising mountains of Sicilian theory, c3 simply builds a centre.
 e4
-c5 :: الصقلية: أشهر رد على e4.
-c3 :: ألابين: نجهّز d4 عشان ناخد السنتر بعسكريين.
-d5 :: أشهر رد.
+c5 :: الصقلية: أشهر رد على e4. || The Sicilian: the most popular reply to e4.
+c3 :: ألابين: نجهّز d4 عشان ناخد السنتر بعسكريين. || Alapin: prepare d4 to build a two-pawn centre.
+d5 :: أشهر رد. || The most common reply.
 exd5
-Qxd5 :: الوزير طلع بدري بس مفيش حصان على c3 يطرده.
+Qxd5 :: الوزير طلع بدري بس مفيش حصان على c3 يطرده. || The queen comes out early, but there's no knight on c3 to hit it.
 d4
 Nf6
 Nf3
 e6
-Be2 :: تطوير بسيط.
+Be2 :: تطوير بسيط. || Simple development.
 Nc6
-O-O :: خطتنا بعدين Be3 وNa3 أو dxc5.
+O-O :: خطتنا بعدين Be3 وNa3 أو dxc5. || Later: Be3 and Na3, or dxc5.
 
-@w-alapin-nf6|w|white|ألابين: 2...Nf6|الرد التاني الشائع. الحصان بيهاجم e4 فنطرده ونكسب مساحة.
+@w-alapin-nf6|w|white|ألابين: 2...Nf6|الرد التاني الشائع. الحصان بيهاجم e4 فنطرده ونكسب مساحة.|Alapin: 2...Nf6|The other common reply. The knight hits e4, so we kick it and gain space.
 e4
 c5
 c3
-Nf6 :: بيهاجم e4.
-e5 :: نطرد الحصان ونكسب مساحة.
+Nf6 :: بيهاجم e4. || Attacks e4.
+e5 :: نطرد الحصان ونكسب مساحة. || Kick the knight and gain space.
 Nd5
-d4 :: السنتر بتاعنا.
+d4 :: السنتر بتاعنا. || The centre is ours.
 cxd4
-Nf3 :: نطوّر.
+Nf3 :: نطوّر. || Develop.
 Nc6
-cxd4 :: سنتر قوي.
+cxd4 :: سنتر قوي. || A strong centre.
 d6
-Bc4 :: نهاجم الحصان اللي في d5.
+Bc4 :: نهاجم الحصان اللي في d5. || Attack the knight on d5.
 
-@w-french|w|white|ضد الفرنسية: المتقدمة|بنقفل السنتر ونكسب مساحة.
+@w-french|w|white|ضد الفرنسية: المتقدمة|بنقفل السنتر ونكسب مساحة.|French: Advance|Lock the centre and gain space.
 e4
-e6 :: الفرنسية.
-d4 :: نحتل السنتر بالكامل.
-d5 :: الأسود بيهاجم e4.
-e5 :: نتقدم ونقفل. ده بيدّينا مساحة على جنب الملك.
-c5 :: الأسود بيهاجم قاعدة السلسلة d4.
-c3 :: نحمي d4 بعسكري.
+e6 :: الفرنسية. || The French.
+d4 :: نحتل السنتر بالكامل. || Take the whole centre.
+d5 :: الأسود بيهاجم e4. || Black attacks e4.
+e5 :: نتقدم ونقفل. ده بيدّينا مساحة على جنب الملك. || Advance and lock it. This gives us kingside space.
+c5 :: الأسود بيهاجم قاعدة السلسلة d4. || Black attacks the base of the chain, d4.
+c3 :: نحمي d4 بعسكري. || Support d4 with a pawn.
 Nc6
-Nf3 :: نحمي d4 تاني.
-Qb6 :: الأسود بيضغط على d4 وb2.
-a3 :: الخطة: b4 عشان نكسب مساحة على جنب الوزير.
+Nf3 :: نحمي d4 تاني. || Defend d4 again.
+Qb6 :: الأسود بيضغط على d4 وb2. || Black pressures d4 and b2.
+a3 :: الخطة: b4 عشان نكسب مساحة على جنب الوزير. || Plan: b4 to gain queenside space.
 
-@w-caro|w|white|ضد الكارو-كان: المتقدمة|نفس فكرة الفرنسية: نقفل ونكسب مساحة.
+@w-caro|w|white|ضد الكارو-كان: المتقدمة|نفس فكرة الفرنسية: نقفل ونكسب مساحة.|Caro-Kann: Advance|Same idea as against the French: lock and gain space.
 e4
-c6 :: الكارو-كان.
+c6 :: الكارو-كان. || The Caro-Kann.
 d4
 d5
-e5 :: نتقدم.
-Bf5 :: الفيل طلع برا السلسلة.
+e5 :: نتقدم. || Advance.
+Bf5 :: الفيل طلع برا السلسلة. || The bishop gets outside the pawn chain.
 Nf3
 e6
-Be2 :: تطوير بسيط ونجهّز التبييت.
-c5 :: الأسود بيضرب في السنتر.
-Be3 :: نحمي d4 ونطوّر.
+Be2 :: تطوير بسيط ونجهّز التبييت. || Simple development, ready to castle.
+c5 :: الأسود بيضرب في السنتر. || Black strikes at the centre.
+Be3 :: نحمي d4 ونطوّر. || Support d4 and develop.
 
-@w-scandi|w|white|ضد الإسكندنافية|الأسود بيضرب d5 على طول. بنطوّر ونطرد الوزير.
+@w-scandi|w|white|ضد الإسكندنافية|الأسود بيضرب d5 على طول. بنطوّر ونطرد الوزير.|Against the Scandinavian|Black hits d5 at once. Develop with tempo on the queen.
 e4
-d5 :: الإسكندنافية.
+d5 :: الإسكندنافية. || The Scandinavian.
 exd5
-Qxd5 :: الوزير طلع بدري.
-Nc3 :: نطوّر ونطرده. كده كسبنا وقت.
+Qxd5 :: الوزير طلع بدري. || The queen is out early.
+Nc3 :: نطوّر ونطرده. كده كسبنا وقت. || Develop with tempo on the queen.
 Qa5
 d4
 Nf6
 Nf3
 Bf5
-Bc4 :: الفيل على قطر نشط.
+Bc4 :: الفيل على قطر نشط. || The bishop on an active diagonal.
 e6
-Bd2 :: بنجهّز Nd5 أحيانًا لما الوزير على a5.
-c6 :: كمّل بـ O-O وQe2. أنت متقدّم في التطوير.
+Bd2 :: بنجهّز Nd5 أحيانًا لما الوزير على a5. || Sets up ideas like Nd5 with the queen on a5.
+c6 :: كمّل بـ O-O وQe2. أنت متقدّم في التطوير. || Continue with O-O and Qe2. You're ahead in development.

@@ -4,16 +4,23 @@ import android.content.Context
 import com.midotheeng.gambit.chess.Move
 import com.midotheeng.gambit.chess.Position
 
-data class OMove(val san: String, val uci: String, val note: String)
+data class OMove(val san: String, val uci: String, val noteAr: String, val noteEn: String) {
+    val note get() = t(noteAr, noteEn)
+}
 
 data class OLine(
     val id: String,
     val userWhite: Boolean,
     val group: String,
-    val name: String,
-    val why: String,
+    val nameAr: String,
+    val whyAr: String,
+    val nameEn: String,
+    val whyEn: String,
     val moves: List<OMove>,
-)
+) {
+    val name get() = t(nameAr, nameEn)
+    val why get() = t(whyAr, whyEn)
+}
 
 /** Where the user left their repertoire in a real game. */
 data class Deviation(val ply: Int, val fen: String, val expectedUci: String, val expectedSan: String, val playedSan: String, val playedUci: String)
@@ -27,10 +34,10 @@ object Openings {
     private val bookMoves = mapOf(true to mutableMapOf<String, MutableSet<String>>(), false to mutableMapOf())
     private val nodes = mapOf(true to mutableSetOf<String>(), false to mutableSetOf())
 
-    val groups = linkedMapOf(
-        "black-e4" to "بالأسود ضد 1.e4",
-        "white" to "بالأبيض: 1.e4 والإيطالية",
-        "black-d4" to "بالأسود ضد 1.d4",
+    val groups get() = linkedMapOf(
+        "black-e4" to t("بالأسود ضد 1.e4", "Black vs 1.e4"),
+        "white" to t("بالأبيض: 1.e4 والإيطالية", "White: 1.e4 and the Italian"),
+        "black-d4" to t("بالأسود ضد 1.d4", "Black vs 1.d4"),
     )
 
     fun key(p: Position): String = p.toFen().split(" ").take(4).joinToString(" ")
@@ -43,7 +50,8 @@ object Openings {
         var moves = mutableListOf<OMove>()
         fun flush() {
             val h = header ?: return
-            lines += OLine(h[0].removePrefix("@"), h[1] == "w", h[2], h[3], h.getOrElse(4) { "" }, moves)
+            lines += OLine(h[0].removePrefix("@"), h[1] == "w", h[2], h[3], h.getOrElse(4) { "" },
+                h.getOrElse(5) { h[3] }, h.getOrElse(6) { h.getOrElse(4) { "" } }, moves)
             header = null
         }
         for (raw in text.lines()) {
@@ -54,7 +62,8 @@ object Openings {
             if (header == null) continue
             val parts = l.split(" :: ", limit = 2)
             val m = pos.parseSan(parts[0].trim()) ?: continue
-            moves += OMove(pos.san(m), m.uci(), parts.getOrElse(1) { "" })
+            val note = parts.getOrElse(1) { "" }.split(" || ", limit = 2)
+            moves += OMove(pos.san(m), m.uci(), note[0].trim(), note.getOrElse(1) { note[0] }.trim())
             pos = pos.play(m)
         }
         flush()

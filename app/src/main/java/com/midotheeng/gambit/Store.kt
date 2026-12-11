@@ -11,6 +11,9 @@ import java.time.LocalDate
 
 fun today(): Long = LocalDate.now().toEpochDay()
 
+/** Arabic / English: every UI string is written as t(arabic, english). */
+fun t(ar: String, en: String): String = if (Store.lang == "en") en else ar
+
 /** One of the user's own mistakes, kept as a spaced-repetition card. */
 data class Mistake(
     val id: String,
@@ -118,6 +121,9 @@ object Store {
     var chesscomUser: String
         get() = prefs.getString("chesscom", "MiDoEGY27") ?: ""
         set(v) { prefs.edit().putString("chesscom", v.trim()).apply(); bump() }
+    var lang: String
+        get() = if (::ctx.isInitialized) prefs.getString("lang", "ar") ?: "ar" else "ar"
+        set(v) { prefs.edit().putString("lang", v).apply(); bump() }
     var autoSync: Boolean
         get() = prefs.getBoolean("autoSync", true)
         set(v) { prefs.edit().putBoolean("autoSync", v).apply(); bump() }

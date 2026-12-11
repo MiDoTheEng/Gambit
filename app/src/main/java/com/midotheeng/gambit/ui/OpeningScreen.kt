@@ -76,9 +76,9 @@ fun OpeningScreen(modifier: Modifier, lineId: String, startDrill: Boolean, onBac
         RowSpaced {
             Column(Modifier.weight(1f)) {
                 H2(line.name, Gold)
-                Small(if (drill) "تسميع: العب الخط من الذاكرة" else "تعلّم: اقرا فكرة كل نقلة والعب نقلاتك")
+                Small(if (drill) t("تسميع: العب الخط من الذاكرة", "Drill: play the line from memory") else t("تعلّم: اقرا فكرة كل نقلة والعب نقلاتك", "Learn: read the idea of each move and play yours"))
             }
-            TextButton(onBack) { Text("رجوع", color = Muted) }
+            TextButton(onBack) { Text(t("رجوع", "Back"), color = Muted) }
         }
 
         val hint = userTurn && (!drill || showAnswer)
@@ -109,28 +109,28 @@ fun OpeningScreen(modifier: Modifier, lineId: String, startDrill: Boolean, onBac
         when {
             done -> Panel {
                 if (drill) {
-                    if (errors == 0) H2("ممتاز ✓ الخط ده هيرجعلك بعد فترة أطول", Good)
-                    else H2("غلطت في $errors نقلة. الخط هيرجعلك بكرة.", Bad)
+                    if (errors == 0) H2(t("ممتاز ✓ الخط ده هيرجعلك بعد فترة أطول", "Perfect ✓ this line comes back after a longer gap"), Good)
+                    else H2(t("غلطت في $errors نقلة. الخط هيرجعلك بكرة.", "$errors wrong move(s). This line comes back tomorrow."), Bad)
                 } else {
-                    H2("خلصت الخط ✓", Good)
-                    Small("دلوقتي سمّعه من الذاكرة. ده اللي بيثبّته.")
+                    H2(t("خلصت الخط ✓", "Line done ✓"), Good)
+                    Small(t("دلوقتي سمّعه من الذاكرة. ده اللي بيثبّته.", "Now play it from memory. That's what makes it stick."))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostButton(if (drill) "عيده" else "اتفرج تاني", Modifier.weight(1f)) { round++ }
-                    GoldButton("سمّعه", Modifier.weight(1f)) { drill = true; round++ }
+                    GhostButton(if (drill) t("عيده", "Again") else t("اتفرج تاني", "Watch again"), Modifier.weight(1f)) { round++ }
+                    GoldButton(t("سمّعه", "Drill it"), Modifier.weight(1f)) { drill = true; round++ }
                 }
             }
             userTurn -> {
                 if (!drill) {
-                    Small("دورك: العب النقلة اللي متعلّم عليها بالأخضر (${next?.san}).", Gold)
-                    next?.note?.takeIf { it.isNotBlank() }?.let { Small("ليه؟ $it") }
+                    Small(t("دورك: العب النقلة اللي متعلّم عليها بالأخضر (${next?.san}).", "Your move: play the highlighted green move (${next?.san})."), Gold)
+                    next?.note?.takeIf { it.isNotBlank() }?.let { Small(t("ليه؟ $it", "Why? $it")) }
                 }
-                else if (showAnswer) Small("النقلة الصح متعلّم عليها بالأخضر. العبها وكمّل.", Bad)
-                else Small("دورك. إيه نقلة منهجك هنا؟")
+                else if (showAnswer) Small(t("النقلة الصح متعلّم عليها بالأخضر. العبها وكمّل.", "The right move is highlighted in green. Play it and continue."), Bad)
+                else Small(t("دورك. إيه نقلة منهجك هنا؟", "Your move. What's your repertoire move here?"))
             }
-            else -> Small("الخصم بيلعب…")
+            else -> Small(t("الخصم بيلعب…", "Opponent is moving…"))
         }
 
-        if (!done) Small("نقلة ${ply / 2 + 1} من ${(line.moves.size + 1) / 2}")
+        if (!done) Small(t("نقلة ${ply / 2 + 1} من ${(line.moves.size + 1) / 2}", "Move ${ply / 2 + 1} of ${(line.moves.size + 1) / 2}"))
     }
 }
