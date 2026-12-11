@@ -1,5 +1,6 @@
 package com.midotheeng.gambit.ui
 
+import com.midotheeng.gambit.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
