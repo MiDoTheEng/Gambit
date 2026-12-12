@@ -47,7 +47,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class St { LOADING, SOLVING, CHECKING, SOLVED, FAILED, ERROR }
+private enum class St { LOADING, SOLVING, CHECKING, WRONG, SOLVED, FAILED, ERROR }
 
 /** Does the user's move match the expected one (allowing any promotion piece the solution uses)? */
 private fun matches(pos: Position, user: Move, expectedUci: String): Move? {
@@ -69,12 +69,13 @@ fun TacticsScreen(modifier: Modifier, theme: String, onTheme: (String) -> Unit) 
     var bad by remember { mutableIntStateOf(-1) }
     var error by remember { mutableStateOf("") }
     var reload by remember { mutableIntStateOf(0) }
+    var missed by remember { mutableStateOf(false) } // got it wrong at least once: counts as a miss, but you can keep trying
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     Store.rev.intValue
 
     LaunchedEffect(theme, reload) {
-        state = St.LOADING; good = -1; bad = -1; last = null
+        state = St.LOADING; good = -1; bad = -1; last = null; missed = false
         try {
             val diff = Store.difficulty
             val p = withContext(Dispatchers.IO) { Puzzles.take(theme, diff) }
@@ -114,23 +115,22 @@ fun TacticsScreen(modifier: Modifier, theme: String, onTheme: (String) -> Unit) 
             if (expected != null || after.isCheckmate()) {
                 val played = expected ?: m
                 pos = pos.play(played); last = played; step++
+                bad = -1; good = -1
                 if (step >= p.solution.size || after.isCheckmate()) {
                     state = St.SOLVED; good = played.to
-                    Store.recordTactic(theme, true)
+                    if (!missed) Store.recordTactic(theme, true)
                 } else scope.launch {
                     delay(450)
                     val reply = pos.parseUci(p.solution[step])
                     if (reply != null) { pos = pos.play(reply); last = reply }
                     step++
-                    if (step >= p.solution.size) { state = St.SOLVED; Store.recordTactic(theme, true) }
+                    if (step >= p.solution.size) { state = St.SOLVED; if (!missed) Store.recordTactic(theme, true) }
                 }
             } else {
+                // wrong: don't give the answer away, let him try again
                 bad = m.to
-                val right = pos.parseUci(p.solution[step])
-                good = right?.to ?: -1
-                last = right
-                state = St.FAILED
-                Store.recordTactic(theme, false)
+                if (!missed) { missed = true; Store.recordTactic(theme, false) }
+                state = St.WRONG
             }
         }
 
@@ -144,15 +144,30 @@ fun TacticsScreen(modifier: Modifier, theme: String, onTheme: (String) -> Unit) 
                 H2(if (userWhite) t("دور الأبيض: لاقي أحسن نقلة", "White to move: find the best move") else t("دور الأسود: لاقي أحسن نقلة", "Black to move: find the best move"))
                 puzzle?.let { Small(t("تقييم اللغز ${it.rating}", "Puzzle rating ${it.rating}")) }
             }
+            St.WRONG -> {
+                H2(t("مش دي ✗ فكّر تاني", "Not that ✗ think again"), Bad)
+                Small(t("اسأل نفسك: فيه كش؟ أكل؟ تهديد؟ إيه القطعة اللي مش محمية؟", "Ask yourself: any checks? captures? threats? Which piece is undefended?"))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GhostButton(t("شوف الحل", "Show solution"), Modifier.weight(1f)) {
+                        val right = puzzle?.let { pz -> pos.parseUci(pz.solution[step]) }
+                        good = right?.to ?: -1; last = right; bad = -1
+                        state = St.FAILED
+                    }
+                    GoldButton(t("حاول تاني", "Try again"), Modifier.weight(1f)) { bad = -1; state = St.SOLVING }
+                }
+            }
             St.SOLVED -> {
-                H2(t("صح ✓", "Correct ✓"), Good)
+                if (missed) {
+                    H2(t("حلّيته ✓ بعد محاولة", "Solved ✓ after a retry"), Good)
+                    Small(t("مش هيتحسب في عدّاد اليوم، بس كده فهمت الفكرة.", "It doesn't count toward today's total, but now you've got the idea."))
+                } else H2(t("صح ✓", "Correct ✓"), Good)
                 GoldButton(t("اللي بعده", "Next"), Modifier.fillMaxWidth()) { reload++ }
             }
             St.FAILED -> {
-                H2(t("مش دي ✗", "Not that ✗"), Bad)
-                Small(t("المربع الأخضر هو النقلة الصح. بص كويس ليه هي صح قبل ما تكمّل: إيه اللي بتهاجمه؟", "The green square is the right move. Look at why before moving on: what does it attack?"))
+                H2(t("الحل متعلّم عليه بالأخضر", "The solution is highlighted in green"), Bad)
+                Small(t("بص كويس ليه هي صح: إيه اللي بتهاجمه؟ وبعدين العبها انت وكمّل اللغز.", "Look at why it works: what does it attack? Then play it yourself and finish the puzzle."))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostButton(t("على Lichess", "On Lichess"), Modifier.weight(1f)) { puzzle?.let { ctx.open("https://lichess.org/training/${it.id}") } }
+                    GhostButton(t("هلعبها", "I'll play it"), Modifier.weight(1f)) { state = St.SOLVING }
                     GoldButton(t("اللي بعده", "Next"), Modifier.weight(1f)) { reload++ }
                 }
             }
@@ -174,6 +189,7 @@ fun ReviewScreen(modifier: Modifier) {
     var good by remember(idx) { mutableIntStateOf(-1) }
     var bad by remember(idx) { mutableIntStateOf(-1) }
     var verdict by remember(idx) { mutableStateOf("") }
+    var missed by remember(idx) { mutableStateOf(false) } // a wrong try counts the card as wrong, but you can keep trying
     val scope = rememberCoroutineScope()
     val engineHolder = remember { arrayOfNulls<Engine>(1) }
     DisposableEffect(Unit) { onDispose { engineHolder[0]?.close() } }
@@ -211,25 +227,24 @@ fun ReviewScreen(modifier: Modifier) {
                 pos = p.play(best); last = best; good = best.to
                 verdict = t("صح ✓ دي النقلة الأحسن: ${m.bestSan}", "Correct ✓ the best move: ${m.bestSan}")
                 state = St.SOLVED
-                Store.review(m, true)
+                Store.review(m, !missed)
                 return@ChessBoard
             }
             if (m.kind == "book") {
                 val ok = mv.uci() in Openings.bookFor(m.fen, m.userWhite) ||
                     Openings.bookFor(m.fen, m.userWhite).any { it.take(4) == mv.uci().take(4) }
                 if (ok) {
-                    pos = p.play(mv); last = mv; good = mv.to
+                    pos = p.play(mv); last = mv; good = mv.to; bad = -1
                     verdict = t("صح ✓ دي نقلة منهجك", "Correct ✓ that's your repertoire move"); state = St.SOLVED
+                    Store.review(m, !missed)
                 } else {
-                    bad = mv.to; good = best?.to ?: -1; last = best
-                    verdict = t("مش دي ✗ نقلة منهجك ${m.bestSan}", "Not that ✗ your repertoire move is ${m.bestSan}"); state = St.FAILED
+                    bad = mv.to; missed = true; state = St.WRONG
                 }
-                Store.review(m, ok)
                 return@ChessBoard
             }
             if (p.play(mv).isCheckmate()) {
                 pos = p.play(mv); last = mv; good = mv.to
-                verdict = t("مات ✓", "Mate ✓"); state = St.SOLVED; Store.review(m, true)
+                verdict = t("مات ✓", "Mate ✓"); state = St.SOLVED; Store.review(m, !missed)
                 return@ChessBoard
             }
             // Not the engine's move: check whether it is just as good.
@@ -246,20 +261,33 @@ fun ReviewScreen(modifier: Modifier) {
                     }.getOrDefault(false)
                 }
                 if (ok) {
-                    pos = p.play(mv); good = mv.to
+                    pos = p.play(mv); good = mv.to; bad = -1
                     verdict = t("نقلة كويسة برضه ✓ المحرك كان مفضّل ${m.bestSan}", "Also a good move ✓ the engine preferred ${m.bestSan}")
-                    state = St.SOLVED; Store.review(m, true)
+                    state = St.SOLVED; Store.review(m, !missed)
                 } else {
-                    bad = mv.to; good = best?.to ?: -1; last = best
-                    verdict = t("مش دي ✗ الأحسن كان ${m.bestSan}", "Not that ✗ the best was ${m.bestSan}")
-                    state = St.FAILED; Store.review(m, false)
+                    bad = mv.to; last = null; missed = true; state = St.WRONG
                 }
             }
         }
         when (state) {
             St.CHECKING -> Small(t("بشوف نقلتك مع المحرك…", "Checking your move with the engine…"), Gold)
+            St.WRONG -> {
+                H2(t("مش دي ✗ فكّر تاني", "Not that ✗ think again"), Bad)
+                Small(t("إيه اللي ${m.playedSan} كانت سايباه؟ فيه كش؟ أكل؟ تهديد؟", "What did ${m.playedSan} leave behind? Any checks? captures? threats?"))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GhostButton(t("شوف الحل", "Show solution"), Modifier.weight(1f)) {
+                        val best = p.parseUci(m.bestUci)
+                        good = best?.to ?: -1; last = best; bad = -1
+                        verdict = if (m.kind == "book") t("نقلة منهجك: ${m.bestSan}", "Your repertoire move: ${m.bestSan}")
+                        else t("الأحسن كان ${m.bestSan}", "The best was ${m.bestSan}")
+                        state = St.FAILED; Store.review(m, false)
+                    }
+                    GoldButton(t("حاول تاني", "Try again"), Modifier.weight(1f)) { bad = -1; state = St.SOLVING }
+                }
+            }
             St.SOLVED, St.FAILED -> {
                 H2(verdict, if (state == St.SOLVED) Good else Bad)
+                if (state == St.SOLVED && missed) Small(t("حلّيتها بعد محاولة، فهترجعلك بكرة عشان تتثبت.", "Solved after a retry, so it comes back tomorrow to make it stick."))
                 if (state == St.FAILED) Small(t("الغلطة دي هترجعلك بكرة. حاول تفهم الفكرة: إيه اللي ${m.bestSan} بتعمله ومكانش في ${m.playedSan}؟", "This one comes back tomorrow. Understand the idea: what does ${m.bestSan} do that ${m.playedSan} didn't?"))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GhostButton(t("افتح الماتش", "Open game"), Modifier.weight(1f)) { ctx.open(m.gameUrl) }
