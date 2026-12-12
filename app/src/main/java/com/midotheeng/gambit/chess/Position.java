@@ -341,13 +341,52 @@ public final class Position {
     }
 
     public Move parseSan(String san) {
+        Move fast = parseSanFast(san);
+        if (fast != null) return fast;
         String want = cleanSan(san);
         for (Move m : legalMoves()) if (cleanSan(san(m)).equals(want)) return m;
-        // tolerate promotion written without '=' or over-specified disambiguation
-        for (Move m : legalMoves()) {
-            String s = cleanSan(san(m));
-            if (s.length() > 0 && want.length() > s.length() && want.endsWith(s.substring(1)) && want.charAt(0) == s.charAt(0)) return m;
-        }
         return null;
+    }
+
+    /** Direct SAN parse: matches piece, destination, disambiguation and promotion without generating SAN for every move. */
+    private Move parseSanFast(String san) {
+        String s = san.replaceAll("[+#!?]", "").replace("0-0-0", "O-O-O").replace("0-0", "O-O").trim();
+        List<Move> legal = legalMoves();
+        if (s.equals("O-O") || s.equals("O-O-O")) {
+            int file = s.equals("O-O") ? 6 : 2;
+            for (Move m : legal) if (Math.abs(sq[m.from]) == K && Math.abs(m.to - m.from) == 2 && (m.to & 7) == file) return m;
+            return null;
+        }
+        s = s.replace("=", "");
+        if (s.length() < 2) return null;
+        int promo = 0;
+        char last = s.charAt(s.length() - 1);
+        if ("QRBN".indexOf(last) >= 0 && s.length() >= 3 && Character.isDigit(s.charAt(s.length() - 2))) {
+            promo = "PNBRQK".indexOf(last) + 1;
+            s = s.substring(0, s.length() - 1);
+        }
+        int type = P;
+        if ("NBRQK".indexOf(s.charAt(0)) >= 0) { type = "PNBRQK".indexOf(s.charAt(0)) + 1; s = s.substring(1); }
+        if (s.length() < 2) return null;
+        String dest = s.substring(s.length() - 2);
+        if (dest.charAt(0) < 'a' || dest.charAt(0) > 'h' || dest.charAt(1) < '1' || dest.charAt(1) > '8') return null;
+        int to = squareOf(dest);
+        String dis = s.substring(0, s.length() - 2).replace("x", "");
+        int dFile = -1, dRank = -1;
+        for (char c : dis.toCharArray()) {
+            if (c >= 'a' && c <= 'h') dFile = c - 'a';
+            else if (c >= '1' && c <= '8') dRank = c - '1';
+            else return null;
+        }
+        Move found = null;
+        for (Move m : legal) {
+            if (m.to != to || Math.abs(sq[m.from]) != type) continue;
+            if (dFile >= 0 && (m.from & 7) != dFile) continue;
+            if (dRank >= 0 && (m.from >> 3) != dRank) continue;
+            if (m.promo != promo && !(promo == 0 && m.promo == Q)) continue;
+            if (found != null) return null; // ambiguous: let the slow path decide
+            found = m;
+        }
+        return found;
     }
 }

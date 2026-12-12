@@ -111,6 +111,7 @@ object Store {
         dir = ctx.filesDir
         load()
         Openings.init(ctx)
+        Puzzles.init(dir)
     }
 
     private val prefs get() = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

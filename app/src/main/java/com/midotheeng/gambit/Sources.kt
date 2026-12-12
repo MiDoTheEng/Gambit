@@ -142,21 +142,95 @@ object Sources {
 /** A Lichess puzzle: the position to solve and the full solution line (UCI). */
 class Puzzle(val id: String, val rating: Int, val themes: List<String>, val start: Position, val solution: List<String>)
 
+/**
+ * Puzzles come in batches and wait in a small queue saved on the phone, so "Next" is instant
+ * and the network is used once every few puzzles instead of every time.
+ */
 object Puzzles {
-    fun next(theme: String, difficulty: String): Puzzle {
-        val angle = if (theme == "mix") "" else "angle=${Net.enc(theme)}&"
-        val o = JSONObject(Net.get("https://lichess.org/api/puzzle/next?${angle}difficulty=$difficulty"))
+    private const val KEEP = 12      // puzzles kept ready per theme
+    private const val REFILL_AT = 4  // fetch more when fewer than this are left
+    private val queues = mutableMapOf<String, ArrayDeque<String>>()
+    private var file: java.io.File? = null
+
+    fun init(dir: java.io.File) {
+        if (file != null) return
+        file = java.io.File(dir, "puzzle_queue.json")
+        runCatching {
+            val o = JSONObject(file!!.readText())
+            o.keys().forEach { k ->
+                val a = o.getJSONArray(k)
+                queues[k] = ArrayDeque(List(a.length()) { a.getString(it) })
+            }
+        }
+    }
+
+    @Synchronized private fun persist() {
+        val o = JSONObject()
+        queues.forEach { (k, v) -> o.put(k, JSONArray(v.toList())) }
+        runCatching { file?.writeText(o.toString()) }
+    }
+
+    private fun key(theme: String, difficulty: String) = "$theme|$difficulty"
+
+    @Synchronized private fun pop(k: String): String? = queues[k]?.removeFirstOrNull()?.also { persist() }
+
+    @Synchronized fun left(theme: String, difficulty: String) = queues[key(theme, difficulty)]?.size ?: 0
+
+    /** Next puzzle: from the queue if there is one, otherwise fetched now. */
+    fun take(theme: String, difficulty: String): Puzzle {
+        val k = key(theme, difficulty)
+        pop(k)?.let { raw -> runCatching { return parse(JSONObject(raw)) } }
+        fill(theme, difficulty)
+        val raw = pop(k) ?: throw RuntimeException("no puzzle")
+        return parse(JSONObject(raw))
+    }
+
+    /** Top the queue up in the background when it runs low. */
+    fun prefetch(theme: String, difficulty: String) {
+        if (left(theme, difficulty) < REFILL_AT) runCatching { fill(theme, difficulty) }
+    }
+
+    private fun fill(theme: String, difficulty: String) {
+        val k = key(theme, difficulty)
+        val got = mutableListOf<String>()
+        // one request for a whole batch
+        runCatching {
+            val angle = if (theme == "mix") "mix" else Net.enc(theme)
+            val o = JSONObject(Net.get("https://lichess.org/api/puzzle/batch/$angle?nb=$KEEP&difficulty=$difficulty"))
+            val arr = o.optJSONArray("puzzles") ?: JSONArray()
+            for (i in 0 until arr.length()) got += arr.getJSONObject(i).toString()
+        }
+        // fallback: single puzzles
+        if (got.isEmpty()) {
+            val angle = if (theme == "mix") "" else "angle=${Net.enc(theme)}&"
+            repeat(3) {
+                runCatching { got += Net.get("https://lichess.org/api/puzzle/next?${angle}difficulty=$difficulty") }
+            }
+        }
+        if (got.isEmpty()) throw RuntimeException("no puzzles")
+        synchronized(this) {
+            val q = queues.getOrPut(k) { ArrayDeque() }
+            val ids = q.mapNotNull { runCatching { JSONObject(it).getJSONObject("puzzle").getString("id") }.getOrNull() }.toMutableSet()
+            for (raw in got) {
+                val id = runCatching { JSONObject(raw).getJSONObject("puzzle").getString("id") }.getOrNull() ?: continue
+                if (ids.add(id)) q.addLast(raw)
+            }
+            persist()
+        }
+    }
+
+    private fun parse(o: JSONObject): Puzzle {
         val game = o.getJSONObject("game")
         val pz = o.getJSONObject("puzzle")
         val sol = pz.getJSONArray("solution").let { a -> List(a.length()) { a.getString(it) } }
         val sans = game.optString("pgn").split(" ").filter { it.isNotBlank() }
-        // The game moves lead to the puzzle position; fall back to initialPly if needed.
+        val moves = Pgn.replay(Position.start(), sans)
         var pos = Position.start()
-        for (m in Pgn.replay(pos, sans)) pos = pos.play(m)
+        for (m in moves) pos = pos.play(m)
         if (pos.parseUci(sol.first()) == null) {
             pos = Position.start()
             val ply = pz.optInt("initialPly")
-            for ((n, m) in Pgn.replay(Position.start(), sans).withIndex()) {
+            for ((n, m) in moves.withIndex()) {
                 if (n > ply) break
                 pos = pos.play(m)
             }

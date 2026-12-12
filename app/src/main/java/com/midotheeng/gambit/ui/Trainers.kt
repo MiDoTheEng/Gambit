@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.midotheeng.gambit.Bad
 import com.midotheeng.gambit.Course
 import com.midotheeng.gambit.EngineFile
@@ -75,8 +76,11 @@ fun TacticsScreen(modifier: Modifier, theme: String, onTheme: (String) -> Unit) 
     LaunchedEffect(theme, reload) {
         state = St.LOADING; good = -1; bad = -1; last = null
         try {
-            val p = withContext(Dispatchers.IO) { Puzzles.next(theme, Store.difficulty) }
+            val diff = Store.difficulty
+            val p = withContext(Dispatchers.IO) { Puzzles.take(theme, diff) }
             puzzle = p; pos = p.start; step = 0; state = St.SOLVING
+            // get the next ones ready while you think
+            scope.launch(Dispatchers.IO) { Puzzles.prefetch(theme, diff) }
         } catch (e: Exception) {
             error = t("مش قادر أجيب لغز دلوقتي. اتأكد من النت.", "Couldn't load a puzzle. Check your connection."); state = St.ERROR
         }
@@ -193,6 +197,11 @@ fun ReviewScreen(modifier: Modifier) {
         val p = pos!!
         Panel {
             H2(t("نقلة ${m.moveNo} ضد ${m.opponent} • ${m.site}", "Move ${m.moveNo} vs ${m.opponent} • ${m.site}"))
+            Text(
+                if (m.userWhite) t("⚪ كنت بتلعب بالأبيض، ودورك تلعب", "⚪ You had White, and it's your move")
+                else t("⚫ كنت بتلعب بالأسود، ودورك تلعب", "⚫ You had Black, and it's your move"),
+                color = Color.White, fontSize = 15.sp,
+            )
             if (m.kind == "book") Small(t("هنا خرجت من الريبرتوار بتاعك ولعبت ${m.playedSan}. إيه نقلة منهجك؟", "Here you left your repertoire and played ${m.playedSan}. What's your repertoire move?"))
             else Small(t("في الماتش لعبت ${m.playedSan} وده خسّرك (${pawns(m.cpBefore)} ← ${pawns(m.cpAfter)}). لاقي أحسن نقلة.", "In the game you played ${m.playedSan} and it cost you (${pawns(m.cpBefore)} → ${pawns(m.cpAfter)}). Find the best move."))
         }

@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Store.init(this)
         SyncWorker.schedule(this)
+        // have the first puzzles of today's lesson ready before you open Tactics
+        Thread { Puzzles.prefetch(Course.current()?.theme ?: "mix", Store.difficulty) }.start()
         enableEdgeToEdge()
         setContent {
             MaterialTheme(colorScheme = scheme) {
