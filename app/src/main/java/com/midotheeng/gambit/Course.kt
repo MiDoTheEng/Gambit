@@ -74,7 +74,7 @@ object Course {
         ),
     )
 
-    fun solved(l: Lesson): Int = l.theme?.let { Store.themes[it]?.get(0) } ?: 0
+    fun solved(l: Lesson): Int = l.theme?.let { Store.themeTotal(it)[0] } ?: 0
 
     fun done(l: Lesson): Boolean =
         if (l.theme != null) solved(l) >= l.target else l.id in Store.doneLessons

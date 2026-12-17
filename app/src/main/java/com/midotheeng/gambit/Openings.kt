@@ -115,11 +115,13 @@ object Openings {
     fun nextNew() = groups.keys.flatMap { g -> lines.filter { it.group == g } }.firstOrNull { !learned(it.id) }
 
     fun markLearned(id: String) {
-        if (Store.lineState[id] == null) { Store.lineState[id] = longArrayOf(0, today() + 1); Store.save() }
+        if (Store.lineState[id] == null) { Store.lineState[id] = longArrayOf(0, today() + 1, System.currentTimeMillis()); Store.save() }
     }
 
     fun drilled(id: String, perfect: Boolean) {
-        val s = Store.lineState.getOrPut(id) { longArrayOf(0, today()) }
+        var s = Store.lineState.getOrPut(id) { longArrayOf(0, today(), 0) }
+        if (s.size < 3) { s = longArrayOf(s[0], s[1], 0); Store.lineState[id] = s }
+        s[2] = System.currentTimeMillis()
         val box = if (perfect) (s[0] + 1).coerceAtMost(intervals.size - 1L) else 0L
         s[0] = box
         s[1] = today() + if (perfect) intervals[box.toInt()] else 1

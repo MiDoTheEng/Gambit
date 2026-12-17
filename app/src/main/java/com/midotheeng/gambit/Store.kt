@@ -37,6 +37,7 @@ data class Mistake(
     var reviews: Int = 0,
     var lapses: Int = 0,
     val kind: String = "engine", // engine = engine-found mistake, book = left the repertoire
+    var updated: Long = 0,       // last review time (ms), newest wins when devices merge
 ) {
     fun toJson() = JSONObject().apply {
         put("id", id); put("site", site); put("gameUrl", gameUrl); put("opponent", opponent)
@@ -44,7 +45,7 @@ data class Mistake(
         put("playedUci", playedUci); put("playedSan", playedSan); put("cpBefore", cpBefore)
         put("cpAfter", cpAfter); put("blunder", blunder); put("phase", phase); put("userWhite", userWhite)
         put("moveNo", moveNo); put("box", box); put("due", due); put("reviews", reviews); put("lapses", lapses)
-        put("kind", kind)
+        put("kind", kind); put("updated", updated)
     }
 
     companion object {
@@ -54,7 +55,7 @@ data class Mistake(
             o.getString("playedUci"), o.getString("playedSan"), o.optInt("cpBefore"), o.optInt("cpAfter"),
             o.optBoolean("blunder"), o.optString("phase", "middlegame"), o.optBoolean("userWhite", true),
             o.optInt("moveNo"), o.optInt("box"), o.optLong("due"), o.optInt("reviews"), o.optInt("lapses"),
-            o.optString("kind", "engine"),
+            o.optString("kind", "engine"), o.optLong("updated"),
         )
     }
 }
@@ -101,7 +102,10 @@ object Store {
     val themes = mutableMapOf<String, IntArray>() // theme -> [solved, tried]
     val ratings = mutableListOf<RatingPoint>()
     val doneLessons = mutableSetOf<String>()
-    val lineState = mutableMapOf<String, LongArray>() // opening line -> [box, due day]
+    val lineState = mutableMapOf<String, LongArray>() // opening line -> [box, due day, updated ms]
+    // progress made on the user's other devices (from cloud sync), added on top of this device's own
+    val remoteDays = mutableMapOf<String, Map<Long, DayLog>>()
+    val remoteThemes = mutableMapOf<String, Map<String, IntArray>>()
 
     private const val PREFS = "gambit"
 
@@ -125,6 +129,19 @@ object Store {
     var lang: String
         get() = if (::ctx.isInitialized) prefs.getString("lang", "ar") ?: "ar" else "ar"
         set(v) { prefs.edit().putString("lang", v).apply(); bump() }
+    val deviceId: String
+        get() = prefs.getString("deviceId", null) ?: java.util.UUID.randomUUID().toString().also {
+            prefs.edit().putString("deviceId", it).apply()
+        }
+    var ghToken: String
+        get() = prefs.getString("ghToken", "") ?: ""
+        set(v) { prefs.edit().putString("ghToken", v.trim()).apply(); bump() }
+    var gistId: String
+        get() = prefs.getString("gistId", "") ?: ""
+        set(v) { prefs.edit().putString("gistId", v).apply() }
+    var cloudStatus: String
+        get() = prefs.getString("cloudStatus", "") ?: ""
+        set(v) { prefs.edit().putString("cloudStatus", v).apply(); bump() }
     var autoSync: Boolean
         get() = prefs.getBoolean("autoSync", true)
         set(v) { prefs.edit().putBoolean("autoSync", v).apply(); bump() }
@@ -189,8 +206,9 @@ object Store {
             }
             o.optJSONArray("lessons")?.let { l -> for (i in 0 until l.length()) doneLessons += l.getString(i) }
             o.optJSONObject("lines")?.let { l ->
-                l.keys().forEach { k -> val v = l.getJSONArray(k); lineState[k] = longArrayOf(v.getLong(0), v.getLong(1)) }
+                l.keys().forEach { k -> val v = l.getJSONArray(k); lineState[k] = longArrayOf(v.getLong(0), v.getLong(1), v.optLong(2)) }
             }
+            o.optJSONObject("remote")?.let { Cloud.readDevices(it, mine = null) }
         }
     }
 
@@ -214,15 +232,46 @@ object Store {
         o.put("ratings", r)
         o.put("lessons", JSONArray(doneLessons.toList()))
         val ln = JSONObject()
-        lineState.forEach { (k, v) -> ln.put(k, JSONArray(listOf(v[0], v[1]))) }
+        lineState.forEach { (k, v) -> ln.put(k, JSONArray(listOf(v[0], v[1], v.getOrElse(2) { 0L }))) }
         o.put("lines", ln)
+        o.put("remote", Cloud.writeRemoteDevices())
         file("stats.json").writeText(o.toString())
+        dirty = true
         bump()
     }
 
     // ---------------- daily plan ----------------
 
+    @Volatile var dirty = false
+
+    /** This device's own log for a day (the one that gets incremented). */
     @Synchronized fun day(d: Long = today()): DayLog = days.getOrPut(d) { DayLog() }
+
+    /** A day's totals across all devices. */
+    @Synchronized fun total(d: Long = today()): DayLog {
+        val s = DayLog()
+        (listOf<Map<Long, DayLog>>(days) + remoteDays.values).forEach { m ->
+            m[d]?.let { s.tacticsSolved += it.tacticsSolved; s.tacticsTried += it.tacticsTried; s.reviews += it.reviews }
+        }
+        return s
+    }
+
+    @Synchronized fun themeTotal(th: String): IntArray {
+        val r = intArrayOf(0, 0)
+        (listOf<Map<String, IntArray>>(themes) + remoteThemes.values).forEach { m -> m[th]?.let { r[0] += it[0]; r[1] += it[1] } }
+        return r
+    }
+
+    @Synchronized fun allThemeTotals(): IntArray {
+        val r = intArrayOf(0, 0)
+        (listOf<Map<String, IntArray>>(themes) + remoteThemes.values).forEach { m -> m.values.forEach { r[0] += it[0]; r[1] += it[1] } }
+        return r
+    }
+
+    @Synchronized fun trainedDays(): Int =
+        (listOf<Map<Long, DayLog>>(days) + remoteDays.values).flatMap { m ->
+            m.filter { it.value.tacticsTried > 0 || it.value.reviews > 0 }.keys
+        }.toSet().size
 
     @Synchronized
     fun dueMistakes(): List<Mistake> =
@@ -232,7 +281,7 @@ object Store {
 
     /** A day counts when the tactics target is met and no mistake reviews are left over. */
     fun dayComplete(d: Long): Boolean {
-        val log = days[d] ?: return false
+        val log = total(d)
         if (log.tacticsSolved < dailyTarget) return false
         return if (d == today()) dueMistakes().isEmpty() else true
     }
@@ -262,6 +311,7 @@ object Store {
     @Synchronized
     fun review(m: Mistake, correct: Boolean) {
         m.reviews++
+        m.updated = System.currentTimeMillis()
         if (correct) {
             m.box = (m.box + 1).coerceAtMost(intervals.size - 1)
             m.due = today() + intervals[m.box]

@@ -54,7 +54,7 @@ fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () ->
     val running = infos.firstOrNull { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
     val progressText = running?.progress?.getString("p")
 
-    val log = Store.day()
+    val log = Store.total()
     val target = Store.dailyTarget
     val due = Store.dueMistakes().size
     val played = Store.playedToday()

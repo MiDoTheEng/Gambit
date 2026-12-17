@@ -88,7 +88,7 @@ fun TacticsScreen(modifier: Modifier, theme: String, onTheme: (String) -> Unit) 
     }
 
     val userWhite = puzzle?.start?.whiteToMove() ?: true
-    val log = Store.day()
+    val log = Store.total()
 
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),

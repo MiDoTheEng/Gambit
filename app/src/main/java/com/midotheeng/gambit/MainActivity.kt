@@ -59,6 +59,10 @@ private val scheme = darkColorScheme(
 )
 
 class MainActivity : ComponentActivity() {
+    // progress sync between devices: pull when opened, push when leaving with changes
+    override fun onStart() { super.onStart(); Store.init(this); Cloud.syncInBackground() }
+    override fun onStop() { super.onStop(); Cloud.syncInBackground(onlyIfDirty = true) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Store.init(this)

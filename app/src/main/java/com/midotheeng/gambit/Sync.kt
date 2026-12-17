@@ -115,6 +115,7 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 if (errors.isNotEmpty()) append(t(" • تعذّر الاتصال بـ ${errors.joinToString(" و ")}", " • couldn't reach ${errors.joinToString(" and ")}"))
             }
             Store.save()
+            runCatching { Cloud.sync() }
             Result.success()
         } catch (e: Exception) {
             Store.syncMessage = t("حصلت مشكلة في المزامنة: ${e.message}", "Sync failed: ${e.message}")

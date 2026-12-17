@@ -41,10 +41,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.midotheeng.gambit.Bad
+import com.midotheeng.gambit.Cloud
 import com.midotheeng.gambit.Course
 import com.midotheeng.gambit.Gold
 import com.midotheeng.gambit.Good
@@ -201,13 +203,14 @@ fun ProgressScreen(modifier: Modifier) {
 
         Panel {
             H2(t("التمرين", "Training"), Gold)
-            val solved = Store.themes.values.sumOf { it[0] }
-            val tried = Store.themes.values.sumOf { it[1] }
+            val tot = Store.allThemeTotals()
+            val solved = tot[0]
+            val tried = tot[1]
             Stat(t("السلسلة الحالية", "Current streak"), t("🔥 ${Store.streak()} يوم", "🔥 ${Store.streak()} days"))
             Stat(t("أطول سلسلة", "Best streak"), t("${Store.bestStreak} يوم", "${Store.bestStreak} days"))
             Stat(t("ألغاز اتحلّت", "Puzzles solved"), "$solved")
             Stat(t("الدقة", "Accuracy"), if (tried == 0) "—" else "${solved * 100 / tried}%")
-            Stat(t("أيام اتمرنت فيها", "Days trained"), "${Store.days.count { it.value.tacticsTried > 0 || it.value.reviews > 0 }}")
+            Stat(t("أيام اتمرنت فيها", "Days trained"), "${Store.trainedDays()}")
         }
 
         Panel {
@@ -273,8 +276,10 @@ private fun RatingChart(points: List<Int>) {
 @Composable
 fun SettingsDialog(onClose: () -> Unit) {
     val ctx = LocalContext.current
+    Store.rev.intValue
     var li by remember { mutableStateOf(Store.lichessUser) }
     var cc by remember { mutableStateOf(Store.chesscomUser) }
+    var token by remember { mutableStateOf(Store.ghToken) }
     var auto by remember { mutableStateOf(Store.autoSync) }
     var diff by remember { mutableStateOf(Store.difficulty) }
     var target by remember { mutableStateOf(Store.dailyTarget.toString()) }
@@ -314,6 +319,25 @@ fun SettingsDialog(onClose: () -> Unit) {
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White))
                     }
                 }
+                // ---- progress on all devices ----
+                H2(t("التقدّم على كل أجهزتك", "Progress on all your devices"), Gold)
+                Small(t(
+                    "حط نفس التوكن على التليفون والتابلت، والتقدّم هيبقى واحد على الاتنين. بيتحفظ في Gist سري على حسابك في GitHub. اعمل التوكن مرة واحدة، وعلّم على gist بس.",
+                    "Put the same token on your phone and tablet and your progress stays the same on both. It's saved in a secret Gist on your GitHub account. Create the token once, with only the gist box ticked.",
+                ))
+                GhostButton(t("اعمل توكن على GitHub ↗", "Create a GitHub token ↗"), Modifier.fillMaxWidth()) {
+                    ctx.open("https://github.com/settings/tokens/new?scopes=gist&description=Gambit%20sync")
+                }
+                OutlinedTextField(
+                    token, { token = it.trim() }, label = { Text(t("توكن GitHub", "GitHub token")) }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                )
+                if (Store.cloudStatus.isNotBlank()) Small(Store.cloudStatus)
+                GhostButton(t("زامن التقدّم دلوقتي", "Sync progress now"), Modifier.fillMaxWidth()) {
+                    Store.ghToken = token
+                    Store.cloudStatus = t("بزامن…", "Syncing…")
+                    Cloud.syncInBackground()
+                }
                 RowSpaced {
                     Column(Modifier.weight(1f)) {
                         Text(t("مزامنة تلقائية", "Auto sync"))
@@ -332,6 +356,7 @@ fun SettingsDialog(onClose: () -> Unit) {
                 Store.dailyTarget = (target.toIntOrNull() ?: 10).coerceIn(3, 50)
                 Store.autoSync = auto
                 Store.lang = lang
+                if (token != Store.ghToken) { Store.ghToken = token; Store.gistId = ""; Cloud.syncInBackground() }
                 SyncWorker.schedule(ctx)
                 onClose()
             }) { Text(t("حفظ", "Save"), color = Gold) }
