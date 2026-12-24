@@ -10,6 +10,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -130,10 +133,15 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
         }
     }
 
-    Column(
-        modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    // ---------- pieces of the screen ----------
+    val showingBest = showBest && ply > 0 && a?.best?.getOrNull(ply - 1) != null
+    val boardPos = if (showingBest) game.positions[ply - 1] else game.positions[ply]
+    val betterMove = if (showingBest) game.positions[ply - 1].parseUci(a!!.best[ply - 1]!!) else null
+    // the engine's best move in the position on the board, always shown as an arrow
+    val bestHere = a?.best?.getOrNull(if (showingBest) ply - 1 else ply)?.let { boardPos.parseUci(it) }
+    val cpNow = a?.cpWhite?.getOrNull(if (showingBest) ply - 1 else ply)
+
+    val header: @Composable () -> Unit = {
         RowSpaced {
             Column(Modifier.weight(1f)) {
                 H2(t("ضد ${rec.opponent}", "vs ${rec.opponent}"), Gold)
@@ -144,89 +152,80 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
             }
             TextButton(onBack) { Text(t("رجوع", "Back"), color = Muted) }
         }
+    }
 
-        // summary
-        Panel {
-            if (a == null) {
-                if (error.isNotBlank()) Small(error, Bad)
-                else {
-                    Small(t("المحرك بيحلل الماتش… ${done}/${n + 1}", "The engine is analysing… ${done}/${n + 1}"), Gold)
-                    Bar(done / (n + 1f))
-                }
-            } else {
-                val mine = GameAnalysis.accuracy(a, game, rec.userWhite)
-                val theirs = GameAnalysis.accuracy(a, game, !rec.userWhite)
-                RowSpaced {
-                    Column {
-                        Small(t("دقتك", "Your accuracy"))
-                        Text("$mine%", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Small(t("دقة ${rec.opponent}", "${rec.opponent}'s accuracy"))
-                        Text("$theirs%", color = Muted, fontSize = 20.sp)
-                    }
-                }
-                val mc = classes!!
-                val mineIdx = mc.indices.filter { game.isMine(it) }
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    listOf(MoveClass.BLUNDER, MoveClass.MISTAKE, MoveClass.INACCURACY).forEach { c ->
-                        Text("${c.symbol} ${mineIdx.count { mc[it] == c }} ${className(c)}", color = classColor(c), fontSize = 13.sp)
-                    }
+    val summary: @Composable () -> Unit = {
+        if (a == null) {
+            if (error.isNotBlank()) Small(error, Bad)
+            else {
+                Small(t("المحرك بيحلل الماتش… ${done}/${n + 1}", "The engine is analysing… ${done}/${n + 1}"), Gold)
+                Bar(done / (n + 1f))
+            }
+        } else {
+            val mc = classes!!
+            val mineIdx = mc.indices.filter { game.isMine(it) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("${GameAnalysis.accuracy(a, game, rec.userWhite)}%", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Small(t("دقتك • الخصم ${GameAnalysis.accuracy(a, game, !rec.userWhite)}%", "your accuracy • opponent ${GameAnalysis.accuracy(a, game, !rec.userWhite)}%"))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf(MoveClass.BLUNDER, MoveClass.MISTAKE, MoveClass.INACCURACY).forEach { c ->
+                    Text("${c.symbol} ${mineIdx.count { mc[it] == c }} ${className(c)}", color = classColor(c), fontSize = 13.sp)
                 }
             }
         }
+    }
 
-        // eval bar (white's share)
-        val cpNow = a?.cpWhite?.getOrNull(if (showBest && ply > 0) ply - 1 else ply)
+    val evalBar: @Composable () -> Unit = {
         if (cpNow != null) {
             val share = (0.5f + 0.5f * com.midotheeng.gambit.chess.Eval.winChance(cpNow).toFloat()).coerceIn(0.03f, 0.97f)
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(7.dp))) {
-                    val whiteFirst = rec.userWhite
-                    val first = if (whiteFirst) share else 1f - share
-                    Box(Modifier.weight(first).fillMaxHeight().background(if (whiteFirst) Color(0xFFEEEEEE) else Color(0xFF333333)))
-                    Box(Modifier.weight(1f - first).fillMaxHeight().background(if (whiteFirst) Color(0xFF333333) else Color(0xFFEEEEEE)))
+                Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp))) {
+                    val first = if (rec.userWhite) share else 1f - share
+                    Box(Modifier.weight(first).fillMaxHeight().background(if (rec.userWhite) Color(0xFFEEEEEE) else Color(0xFF333333)))
+                    Box(Modifier.weight(1f - first).fillMaxHeight().background(if (rec.userWhite) Color(0xFF333333) else Color(0xFFEEEEEE)))
                 }
             }
-            Small(t("التقييم: ", "Eval: ") + pawns(cpNow) + t(" (من ناحية الأبيض)", " (White's view)"))
         }
+    }
 
-        // board
-        val showingBest = showBest && ply > 0 && a?.best?.getOrNull(ply - 1) != null
-        val boardPos = if (showingBest) game.positions[ply - 1] else game.positions[ply]
-        val bestMove = if (showingBest) game.positions[ply - 1].parseUci(a!!.best[ply - 1]!!) else null
+    val board: @Composable (Modifier) -> Unit = { mod ->
         ChessBoard(
             boardPos, flipped = !rec.userWhite, enabled = false,
-            lastMove = if (showingBest) bestMove else if (ply > 0) game.moves[ply - 1] else null,
-            good = bestMove?.to ?: -1,
+            lastMove = if (showingBest) null else if (ply > 0) game.moves[ply - 1] else null,
+            good = betterMove?.to ?: -1,
             bad = if (!showingBest && ply > 0 && classes != null && classes[ply - 1] >= MoveClass.MISTAKE) game.moves[ply - 1].to else -1,
+            modifier = mod,
+            arrows = listOfNotNull(bestHere),
         ) {}
+    }
 
-        // controls
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            GhostButton("⏮", Modifier.weight(1f)) { ply = 0; showBest = false }
-            GhostButton("◀", Modifier.weight(1f)) { if (ply > 0) ply--; showBest = false }
-            GhostButton("▶", Modifier.weight(1f)) { if (ply < n) ply++; showBest = false }
-            GhostButton("⏭", Modifier.weight(1f)) { ply = n; showBest = false }
-        }
-        if (myMistakes.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                GhostButton(t("غلطتي اللي قبلها", "Previous mistake"), Modifier.weight(1f)) {
+    val controls: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                GhostButton("⏮", Modifier.weight(1f)) { ply = 0; showBest = false }
+                GhostButton("◀", Modifier.weight(1f)) { if (ply > 0) ply--; showBest = false }
+                GhostButton("▶", Modifier.weight(1f)) { if (ply < n) ply++; showBest = false }
+                GhostButton("⏭", Modifier.weight(1f)) { ply = n; showBest = false }
+            }
+            if (myMistakes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                GhostButton(t("◀ غلطتي", "◀ My mistake"), Modifier.weight(1f)) {
                     myMistakes.lastOrNull { it + 1 < ply }?.let { ply = it + 1; showBest = false }
                 }
-                GoldButton(t("غلطتي اللي بعدها", "Next mistake"), Modifier.weight(1f)) {
+                GoldButton(t("غلطتي ▶", "My mistake ▶"), Modifier.weight(1f)) {
                     myMistakes.firstOrNull { it + 1 > ply }?.let { ply = it + 1; showBest = false }
                 }
             }
         }
+    }
 
-        // what happened on this move
-        if (ply > 0) {
-            val mi = ply - 1
-            val c = classes?.get(mi)
-            val no = game.positions[mi].fullmoveNumber()
-            val dots = if (game.moverWhite(mi)) "." else "..."
-            Panel {
+    val info: @Composable () -> Unit = {
+        Panel {
+            if (ply > 0) {
+                val mi = ply - 1
+                val c = classes?.get(mi)
+                val no = game.positions[mi].fullmoveNumber()
+                val dots = if (game.moverWhite(mi)) "." else "..."
                 RowSpaced {
                     Text("$no$dots ${game.sans[mi]}${c?.symbol?.takeIf { it != "✓" } ?: ""}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     if (c != null) Text(className(c), color = classColor(c), fontSize = 14.sp)
@@ -235,46 +234,56 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
                 if (a != null && c != null && c >= MoveClass.INACCURACY) {
                     Body(GameAnalysis.explain(a, game, mi))
                     GhostButton(
-                        if (showBest) t("ارجع للنقلة اللي اتلعبت", "Back to the move played") else t("ورّيني النقلة الأحسن", "Show me the better move"),
+                        if (showBest) t("ارجع للنقلة اللي اتلعبت", "Back to the move played") else t("ورّيني كان المفروض ألعب إيه", "Show what I should have played"),
                         Modifier.fillMaxWidth(),
                     ) { showBest = !showBest }
-                } else if (a != null && c == MoveClass.BEST) {
-                    Small(t("دي نفس نقلة المحرك 👌", "Same as the engine's choice 👌"), Good)
-                }
-            }
-        } else Panel { Small(t("اضغط ▶ أو \"غلطتي اللي بعدها\" عشان تبدأ.", "Press ▶ or \"Next mistake\" to start.")) }
+                } else if (a != null && c == MoveClass.BEST) Small(t("دي نفس نقلة المحرك 👌", "Same as the engine's choice 👌"), Good)
+            } else Small(t("اضغط ▶ أو \"غلطتي ▶\" عشان تبدأ.", "Press ▶ or \"My mistake ▶\" to start."))
 
-        // evaluation graph: tap to jump
-        if (a != null && n > 1) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Canvas(
-                    Modifier.fillMaxWidth().height(90.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF151515))
-                        .pointerInput(n) {
-                            detectTapGestures { o -> ply = ((o.x / size.width) * n).toInt().coerceIn(0, n); showBest = false }
-                        }
-                ) {
-                    val mid = size.height / 2
-                    drawLine(Color(0xFF333333), Offset(0f, mid), Offset(size.width, mid), 2f)
-                    val path = Path()
-                    for (i in 0..n) {
-                        val x = size.width * i / n
-                        val y = mid - mid * com.midotheeng.gambit.chess.Eval.winChance(a.cpWhite[i]).toFloat() * 0.92f
-                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            // the best move in the position on the board right now
+            if (a != null && bestHere != null) {
+                val who = if (boardPos.whiteToMove() == rec.userWhite) t("ليك", "for you") else t("للخصم", "for your opponent")
+                Text(
+                    t("➜ أحسن نقلة هنا $who: ", "➜ Best move here $who: ") + boardPos.san(bestHere) + "  (" + pawns(cpNow ?: 0) + ")",
+                    color = Good, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                )
+                val pvIdx = if (showingBest) ply - 1 else ply
+                val line = GameAnalysis.line(boardPos, a.pv[pvIdx], 6)
+                if (line.isNotBlank()) Small(t("الخط: ", "Line: ") + line)
+            } else if (a != null && ply == n) Small(t("آخر الماتش.", "End of the game."))
+        }
+    }
+
+    val graph: @Composable () -> Unit = {
+        if (a != null && n > 1) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Canvas(
+                Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF151515))
+                    .pointerInput(n) {
+                        detectTapGestures { o -> ply = ((o.x / size.width) * n).toInt().coerceIn(0, n); showBest = false }
                     }
-                    drawPath(path, Color.White, style = Stroke(width = 3f))
-                    classes?.forEachIndexed { i, c ->
-                        if (game.isMine(i) && c >= MoveClass.MISTAKE) {
-                            val x = size.width * (i + 1) / n
-                            drawCircle(classColor(c), 6f, Offset(x, mid - mid * com.midotheeng.gambit.chess.Eval.winChance(a.cpWhite[i + 1]).toFloat() * 0.92f))
-                        }
-                    }
-                    val cx = size.width * ply / n
-                    drawLine(Gold, Offset(cx, 0f), Offset(cx, size.height), 3f)
+            ) {
+                val mid = size.height / 2
+                drawLine(Color(0xFF333333), Offset(0f, mid), Offset(size.width, mid), 2f)
+                val path = Path()
+                for (i in 0..n) {
+                    val x = size.width * i / n
+                    val y = mid - mid * com.midotheeng.gambit.chess.Eval.winChance(a.cpWhite[i]).toFloat() * 0.92f
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
+                drawPath(path, Color.White, style = Stroke(width = 3f))
+                classes?.forEachIndexed { i, c ->
+                    if (game.isMine(i) && c >= MoveClass.MISTAKE) {
+                        val x = size.width * (i + 1) / n
+                        drawCircle(classColor(c), 6f, Offset(x, mid - mid * com.midotheeng.gambit.chess.Eval.winChance(a.cpWhite[i + 1]).toFloat() * 0.92f))
+                    }
+                }
+                val cx = size.width * ply / n
+                drawLine(Gold, Offset(cx, 0f), Offset(cx, size.height), 3f)
             }
         }
+    }
 
-        // all moves
+    val movesList: @Composable () -> Unit = {
         Panel {
             H2(t("النقلات", "Moves"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -295,17 +304,53 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
                 }
             }
         }
+    }
 
-        // export
+    val export: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             GhostButton(t("احفظ PGN", "Save PGN"), Modifier.weight(1f)) {
                 savePgn.launch("${rec.opponent}-${rec.id.substringAfterLast(':')}.pgn".replace(Regex("[^A-Za-z0-9._-]"), "_"))
             }
-            GhostButton(t("احفظ صورة", "Save image"), Modifier.weight(1f)) {
-                savePng.launch("gambit-move-$ply.png")
+            GhostButton(t("احفظ صورة", "Save image"), Modifier.weight(1f)) { savePng.launch("gambit-move-$ply.png") }
+        }
+        if (rec.url.isNotBlank()) GhostButton(t("افتح على ${rec.site}", "Open on ${rec.site}"), Modifier.fillMaxWidth()) { ctx.open(rec.url) }
+    }
+
+    // ---------- layout: board and buttons always on screen, only the details scroll ----------
+    BoxWithConstraints(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        val landscape = maxWidth > maxHeight
+        if (landscape) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    val boardSize = minOf(maxHeight - 20.dp, maxWidth * 0.58f)
+                    Column(Modifier.width(boardSize), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        evalBar()
+                        board(Modifier.size(boardSize - 18.dp))
+                    }
+                    val dir = if (Store.lang == "en") LayoutDirection.Ltr else LayoutDirection.Rtl
+                    CompositionLocalProvider(LocalLayoutDirection provides dir) {
+                        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            header(); summary(); controls()
+                            Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                info(); graph(); movesList(); export()
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                header(); summary()
+                // leave room under the board for the buttons and the move explanation
+                val boardSize = minOf(maxWidth, maxHeight - 330.dp).coerceAtLeast(220.dp)
+                evalBar()
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { board(Modifier.size(boardSize)) }
+                controls()
+                Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    info(); graph(); movesList(); export()
+                }
             }
         }
-        if (rec.url.isNotBlank()) GhostButton(t("افتح الماتش على ${rec.site}", "Open on ${rec.site}"), Modifier.fillMaxWidth()) { ctx.open(rec.url) }
     }
 }
 

@@ -1,6 +1,10 @@
 package com.midotheeng.gambit.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -59,6 +63,8 @@ fun ChessBoard(
     lastMove: Move? = null,
     good: Int = -1,
     bad: Int = -1,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    arrows: List<Move> = emptyList(), // engine suggestions, drawn as green arrows
     onMove: (Move) -> Unit,
 ) {
     var selected by remember(pos) { mutableIntStateOf(-1) }
@@ -67,8 +73,7 @@ fun ChessBoard(
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BoxWithConstraints(
-            Modifier
-                .fillMaxWidth()
+            modifier
                 .aspectRatio(1f)
                 .pointerInput(pos, enabled, selected, flipped) {
                     detectTapGestures { o ->
@@ -131,6 +136,34 @@ fun ChessBoard(
                         "${'a' + f}", fontSize = 9.sp, color = if (base == Light) Dark else Light,
                         modifier = Modifier.align(Alignment.BottomEnd).padding(end = 2.dp),
                     )
+                }
+            }
+            if (arrows.isNotEmpty()) Canvas(Modifier.fillMaxSize()) {
+                val c = size.width / 8f
+                fun center(sq: Int): Offset {
+                    val f = sq and 7; val r = sq shr 3
+                    val col = if (flipped) 7 - f else f
+                    val row = if (flipped) r else 7 - r
+                    return Offset(col * c + c / 2, row * c + c / 2)
+                }
+                arrows.forEach { m ->
+                    val a = center(m.from); val b = center(m.to)
+                    val dx = b.x - a.x; val dy = b.y - a.y
+                    val len = kotlin.math.sqrt(dx * dx + dy * dy)
+                    if (len < 1f) return@forEach
+                    val ux = dx / len; val uy = dy / len
+                    val head = c * 0.42f
+                    val end = Offset(b.x - ux * head * 0.9f, b.y - uy * head * 0.9f)
+                    val col = Color(0xCC15781B)
+                    drawLine(col, Offset(a.x + ux * c * 0.2f, a.y + uy * c * 0.2f), end, strokeWidth = c * 0.17f, cap = StrokeCap.Round)
+                    val px = -uy; val py = ux
+                    val path = Path().apply {
+                        moveTo(b.x, b.y)
+                        lineTo(b.x - ux * head + px * head * 0.6f, b.y - uy * head + py * head * 0.6f)
+                        lineTo(b.x - ux * head - px * head * 0.6f, b.y - uy * head - py * head * 0.6f)
+                        close()
+                    }
+                    drawPath(path, col)
                 }
             }
         }
