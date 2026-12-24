@@ -266,6 +266,7 @@ object GameAnalysis {
         cache: MutableMap<Int, Bitmap> = mutableMapOf(),
         top: String? = null,    // player shown above the board (opponent)
         bottom: String? = null, // player shown below the board (you)
+        site: String? = null,   // "Lichess" / "Chess.com", written next to the app's logo
     ): Bitmap {
         val bars = top != null || bottom != null || caption != null
         val strip = if (bars) size / 10 else 0
@@ -284,9 +285,19 @@ object GameAnalysis {
                 while (s.length > 3 && name.measureText(s) > maxW) s = s.dropLast(2)
                 return if (s == t) t else s.trimEnd() + "…"
             }
-            top?.let { c.drawText(fit(it, size * 0.68f), strip * 0.3f, strip * 0.66f, name) }
-            val brand = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = strip * 0.34f; color = RED; isFakeBoldText = true; textAlign = Paint.Align.RIGHT }
-            c.drawText("Gambit", size - strip * 0.3f, strip * 0.64f, brand)
+            top?.let { c.drawText(fit(it, size * (if (site.isNullOrBlank() || site == "PGN") 0.75f else 0.52f)), strip * 0.3f, strip * 0.66f, name) }
+            // top right: the Gambit logo, with the site name beside it
+            val logoSize = (strip * 0.78f).toInt()
+            val logo = cache.getOrPut(Int.MIN_VALUE) {
+                Bitmap.createScaledBitmap(BitmapFactory.decodeResource(ctx.resources, com.midotheeng.gambit.R.mipmap.ic_launcher), logoSize, logoSize, true)
+            }
+            val lx = size - strip * 0.2f - logoSize
+            val ly = (strip - logoSize) / 2f
+            c.drawBitmap(logo, lx, ly, paint)
+            if (!site.isNullOrBlank() && site != "PGN") {
+                val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = strip * 0.36f; color = 0xFFAAAAAA.toInt(); isFakeBoldText = true; textAlign = Paint.Align.RIGHT }
+                c.drawText(site, lx - strip * 0.2f, strip * 0.64f, sp)
+            }
             val by = size + strip + strip * 0.66f
             bottom?.let { c.drawText(fit(it, size * 0.55f), strip * 0.3f, by, name) }
             caption?.let {
@@ -320,7 +331,7 @@ object GameAnalysis {
     }
 
     fun image(ctx: Context, pos: Position, flipped: Boolean, last: Move?, rec: GameRec? = null): Bitmap =
-        render(ctx, pos, flipped, last, top = rec?.player(!rec.userWhite), bottom = rec?.player(rec.userWhite))
+        render(ctx, pos, flipped, last, top = rec?.player(!rec.userWhite), bottom = rec?.player(rec.userWhite), site = rec?.site)
 
     /**
      * The whole game as an animated GIF, made on the phone: one frame per move, your mistakes marked,
@@ -332,7 +343,7 @@ object GameAnalysis {
         val pal = com.midotheeng.gambit.chess.GifWriter.palette(intArrayOf(
             LIGHT, DARK, blend(LIGHT, HL, 0.6f), blend(DARK, HL, 0.6f), blend(LIGHT, RED, 0.6f), blend(DARK, RED, 0.6f),
             blend(LIGHT, GREEN, 0.6f), blend(DARK, GREEN, 0.6f), 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), RED,
-            0xFFFF9800.toInt(), 0xFFFFCA28.toInt(), 0xFF66BB6A.toInt(),
+            0xFFFF9800.toInt(), 0xFFFFCA28.toInt(), 0xFF66BB6A.toInt(), 0xFFAAAAAA.toInt(), 0xFF0A0A0A.toInt(), 0xFFE53935.toInt(),
         ))
         val gw = com.midotheeng.gambit.chess.GifWriter(java.io.BufferedOutputStream(out), size, size + 2 * strip, pal)
         val cache = mutableMapOf<Int, Bitmap>()
@@ -370,7 +381,7 @@ object GameAnalysis {
             val bmp = render(
                 ctx, g.positions[k], !g.rec.userWhite, last, size, bad = bad,
                 caption = if (result != null) "$caption  $result" else caption, captionColor = color, cache = cache,
-                top = opp, bottom = me,
+                top = opp, bottom = me, site = g.rec.site,
             )
             bmp.getPixels(px, 0, size, 0, 0, size, size + 2 * strip)
             bmp.recycle()
