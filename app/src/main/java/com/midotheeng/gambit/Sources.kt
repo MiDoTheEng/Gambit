@@ -33,7 +33,13 @@ object Net {
 }
 
 /** A full game ready for analysis. */
-class FullGame(val rec: GameRec, val start: Position, val moves: List<Move>)
+class FullGame(val rec: GameRec, val start: Position, val moves: List<Move>) {
+    init {
+        // keep the moves with the record so the game can be reviewed later
+        if (rec.moves.isBlank()) rec.moves = moves.joinToString(" ") { it.uci() }
+        if (rec.startFen.isBlank()) rec.startFen = start.toFen()
+    }
+}
 
 object Sources {
     private fun epochDay(ms: Long): Long =

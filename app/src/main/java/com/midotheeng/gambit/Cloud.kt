@@ -218,7 +218,11 @@ object Cloud {
             for (i in 0 until a.length()) {
                 val g = runCatching { GameRec.from(a.getJSONObject(i)) }.getOrNull() ?: continue
                 val mine = local[g.id]
-                if (mine == null) local[g.id] = g else if (g.mistakes > mine.mistakes) mine.mistakes = g.mistakes
+                if (mine == null) local[g.id] = g
+                else {
+                    if (g.mistakes > mine.mistakes) mine.mistakes = g.mistakes
+                    if (mine.moves.isBlank() && g.moves.isNotBlank()) { mine.moves = g.moves; mine.startFen = g.startFen }
+                }
             }
             Store.games.clear(); Store.games += local.values.sortedByDescending { it.date }.take(200)
         }

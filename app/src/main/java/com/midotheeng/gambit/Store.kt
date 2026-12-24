@@ -70,17 +70,20 @@ data class GameRec(
     val result: String, // W / L / D
     val speed: String,
     var mistakes: Int = -1, // -1 = not analysed yet
+    var moves: String = "",  // UCI moves separated by spaces, for the game review
+    var startFen: String = "",
 ) {
     fun toJson() = JSONObject().apply {
         put("id", id); put("site", site); put("url", url); put("date", date); put("opponent", opponent)
         put("userWhite", userWhite); put("result", result); put("speed", speed); put("mistakes", mistakes)
+        put("moves", moves); put("startFen", startFen)
     }
 
     companion object {
         fun from(o: JSONObject) = GameRec(
             o.getString("id"), o.getString("site"), o.optString("url"), o.optLong("date"),
             o.optString("opponent"), o.optBoolean("userWhite"), o.optString("result"),
-            o.optString("speed"), o.optInt("mistakes", -1),
+            o.optString("speed"), o.optInt("mistakes", -1), o.optString("moves"), o.optString("startFen"),
         )
     }
 }

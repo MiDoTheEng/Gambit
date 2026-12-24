@@ -168,7 +168,8 @@ private val ratingNames get() = linkedMapOf(
 )
 
 @Composable
-fun ProgressScreen(modifier: Modifier) {
+fun ProgressScreen(modifier: Modifier, openGame: (String, Int) -> Unit) {
+    var importing by remember { mutableStateOf(false) }
     Store.rev.intValue
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -228,20 +229,27 @@ fun ProgressScreen(modifier: Modifier) {
         }
 
         Panel {
-            H2(t("آخر ماتشات", "Recent games"), Gold)
+            H2(t("ماتشاتي: دوس على أي ماتش تحلّله", "My games: tap one to review it"), Gold)
             if (Store.games.isEmpty()) Small(t("لسه مفيش ماتشات متزامنة.", "No synced games yet."))
-            synchronized(Store) { Store.games.take(12) }.forEach { g ->
-                RowSpaced {
+            GhostButton(t("حلّل ماتش من PGN", "Analyse a game from PGN"), Modifier.fillMaxWidth()) { importing = true }
+            synchronized(Store) { Store.games.take(30) }.forEach { g ->
+                Row(
+                    Modifier.fillMaxWidth().clickable(enabled = g.moves.isNotBlank()) { openGame(g.id, 0) }.padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
                         "${if (g.result == "W") "✓" else if (g.result == "D") "½" else "✗"}  ${g.opponent}",
                         color = when (g.result) { "W" -> Good; "L" -> Bad; else -> Muted },
                         modifier = Modifier.weight(1f),
                     )
                     Small("${g.site} • ${g.speed}" + if (g.mistakes >= 0) t(" • ${g.mistakes} غلطة", " • ${g.mistakes} mistakes") else "")
+                    if (g.moves.isNotBlank()) Text(t("  حلّل ›", "  review ›"), color = Gold, fontSize = 13.sp)
                 }
             }
         }
     }
+    if (importing) ImportPgnDialog(onClose = { importing = false }) { id -> importing = false; openGame(id, 0) }
 }
 
 @Composable

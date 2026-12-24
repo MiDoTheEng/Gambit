@@ -178,7 +178,7 @@ fun TacticsScreen(modifier: Modifier, theme: String, onTheme: (String) -> Unit) 
 // ======================= Your own mistakes =======================
 
 @Composable
-fun ReviewScreen(modifier: Modifier) {
+fun ReviewScreen(modifier: Modifier, openGame: (String, Int) -> Unit) {
     val ctx = LocalContext.current
     val queue = remember { Store.dueMistakes().toMutableList() }
     var idx by remember { mutableIntStateOf(0) }
@@ -290,7 +290,12 @@ fun ReviewScreen(modifier: Modifier) {
                 if (state == St.SOLVED && missed) Small(t("حلّيتها بعد محاولة، فهترجعلك بكرة عشان تتثبت.", "Solved after a retry, so it comes back tomorrow to make it stick."))
                 if (state == St.FAILED) Small(t("الغلطة دي هترجعلك بكرة. حاول تفهم الفكرة: إيه اللي ${m.bestSan} بتعمله ومكانش في ${m.playedSan}؟", "This one comes back tomorrow. Understand the idea: what does ${m.bestSan} do that ${m.playedSan} didn't?"))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostButton(t("افتح الماتش", "Open game"), Modifier.weight(1f)) { ctx.open(m.gameUrl) }
+                    val gid = m.id.substringBeforeLast(':')
+                    val inApp = synchronized(Store) { Store.games.any { it.id == gid && it.moves.isNotBlank() } }
+                    GhostButton(if (inApp) t("حلّل الماتش", "Review game") else t("افتح الماتش", "Open game"), Modifier.weight(1f)) {
+                        val ply = m.id.substringAfterLast(':').toIntOrNull()
+                        if (inApp) openGame(gid, (ply ?: 0) + 1) else ctx.open(m.gameUrl)
+                    }
                     GoldButton(t("التالي", "Next"), Modifier.weight(1f)) { idx++ }
                 }
             }

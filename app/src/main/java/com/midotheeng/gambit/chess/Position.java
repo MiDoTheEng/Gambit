@@ -35,6 +35,7 @@ public final class Position {
 
     public int pieceAt(int s) { return sq[s]; }
     public boolean whiteToMove() { return side == 1; }
+    public int fullmoveNumber() { return fullmove; }
 
     // ---------------- FEN ----------------
 

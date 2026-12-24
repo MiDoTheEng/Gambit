@@ -76,18 +76,20 @@ public final class Engine implements Evaluator, AutoCloseable {
         String[] t = line.split("\\s+");
         Integer score = null;
         boolean mate = false;
-        String pv = null;
+        String first = null;
+        StringBuilder line = new StringBuilder();
         for (int i = 0; i < t.length - 1; i++) {
             if (t[i].equals("score")) {
                 mate = t[i + 1].equals("mate");
                 try { score = Integer.parseInt(t[i + 2]); } catch (Exception ex) { return null; }
             } else if (t[i].equals("pv")) {
-                pv = t[i + 1];
+                first = t[i + 1];
+                for (int j = i + 1; j < t.length && j <= i + 8; j++) line.append(j > i + 1 ? " " : "").append(t[j]);
                 break;
             }
         }
         if (score == null) return null;
-        return new Eval(score, mate, pv);
+        return new Eval(score, mate, first, line.toString());
     }
 
     @Override public void close() {

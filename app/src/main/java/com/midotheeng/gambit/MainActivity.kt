@@ -28,12 +28,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.midotheeng.gambit.ui.CourseScreen
+import com.midotheeng.gambit.ui.GameScreen
 import com.midotheeng.gambit.ui.OpeningScreen
 import com.midotheeng.gambit.ui.ProgressScreen
 import com.midotheeng.gambit.ui.ReviewScreen
@@ -110,7 +112,12 @@ fun App() {
     var line by rememberSaveable { mutableStateOf<String?>(null) }
     var lineDrill by rememberSaveable { mutableStateOf(false) }
     val openLine: (String, Boolean) -> Unit = { id, d -> line = id; lineDrill = d }
-    BackHandler(enabled = line != null) { line = null }
+    var game by rememberSaveable { mutableStateOf<String?>(null) }
+    var gamePly by rememberSaveable { mutableIntStateOf(0) }
+    val openGame: (String, Int) -> Unit = { id, ply -> game = id; gamePly = ply }
+    BackHandler(enabled = line != null || game != null) { if (game != null) game = null else line = null }
+    // every screen keeps its scroll position when you leave it and come back
+    val saved = rememberSaveableStateHolder()
     Store.rev.intValue // recompose on any data change
 
     val tabs = listOf(
@@ -127,7 +134,7 @@ fun App() {
                 tabs.forEachIndexed { i, (label, icon) ->
                     NavigationBarItem(
                         selected = tab == i,
-                        onClick = { tab = i; line = null },
+                        onClick = { tab = i; line = null; game = null },
                         icon = { Icon(icon, null) },
                         label = { Text(label) },
                         colors = NavigationBarItemDefaults.colors(
@@ -140,17 +147,24 @@ fun App() {
         },
     ) { pad ->
         val m = Modifier.padding(pad)
-        val current = line
-        if (current != null) {
-            OpeningScreen(m, current, lineDrill, onBack = { line = null })
+        val g = game
+        if (g != null) {
+            saved.SaveableStateProvider("game:$g") { GameScreen(m, g, gamePly, onBack = { game = null }) }
             return@Scaffold
         }
-        when (tab) {
-            0 -> TodayScreen(m, goTactics = { t -> theme = t; tab = 2 }, goReview = { tab = 1 }, openLine = openLine)
-            1 -> ReviewScreen(m)
-            2 -> TacticsScreen(m, theme, onTheme = { theme = it })
-            3 -> CourseScreen(m, goTactics = { t -> theme = t; tab = 2 }, openLine = openLine)
-            else -> ProgressScreen(m)
+        val current = line
+        if (current != null) {
+            saved.SaveableStateProvider("line:$current") { OpeningScreen(m, current, lineDrill, onBack = { line = null }) }
+            return@Scaffold
+        }
+        saved.SaveableStateProvider("tab:$tab") {
+            when (tab) {
+                0 -> TodayScreen(m, goTactics = { th -> theme = th; tab = 2 }, goReview = { tab = 1 }, openLine = openLine)
+                1 -> ReviewScreen(m, openGame)
+                2 -> TacticsScreen(m, theme, onTheme = { theme = it })
+                3 -> CourseScreen(m, goTactics = { th -> theme = th; tab = 2 }, openLine = openLine)
+                else -> ProgressScreen(m, openGame)
+            }
         }
     }
 }

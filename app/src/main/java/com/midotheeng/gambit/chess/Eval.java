@@ -5,14 +5,22 @@ public final class Eval {
     public final int score;
     public final boolean mate;
     public final String best; // UCI
+    public final String pv;   // principal variation, UCI moves separated by spaces (may be empty)
 
-    public Eval(int score, boolean mate, String best) {
+    public Eval(int score, boolean mate, String best) { this(score, mate, best, best == null ? "" : best); }
+
+    public Eval(int score, boolean mate, String best, String pv) {
         this.score = score;
         this.mate = mate;
         this.best = best;
+        this.pv = pv == null ? "" : pv;
     }
 
-    Eval withBest(String b) { return new Eval(score, mate, b); }
+    Eval withBest(String b) {
+        String line = pv;
+        if (b != null && !pv.startsWith(b)) line = b;
+        return new Eval(score, mate, b, b == null ? "" : line);
+    }
 
     /** Centipawns with mates mapped to a big number (closer mate = bigger). */
     public int cp() {

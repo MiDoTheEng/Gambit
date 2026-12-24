@@ -42,6 +42,10 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             val known = synchronized(Store) { Store.games.associateBy { it.id } }
             val fresh = fetched.filter { it.rec.id !in known }
             synchronized(Store) {
+                // older records saved before reviews existed: give them their moves
+                fetched.forEach { g ->
+                    known[g.rec.id]?.let { k -> if (k.moves.isBlank()) { k.moves = g.rec.moves; k.startFen = g.rec.startFen } }
+                }
                 fresh.forEach { Store.games += it.rec }
                 Store.games.sortByDescending { it.date }
                 while (Store.games.size > 200) Store.games.removeAt(Store.games.size - 1)
