@@ -316,41 +316,48 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
         if (rec.url.isNotBlank()) GhostButton(t("افتح على ${rec.site}", "Open on ${rec.site}"), Modifier.fillMaxWidth()) { ctx.open(rec.url) }
     }
 
-    // ---------- layout: board and buttons always on screen, only the details scroll ----------
-    BoxWithConstraints(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
+    // ---------- layout: the buttons are pinned at the bottom, everything else scrolls in the full height ----------
+    BoxWithConstraints(modifier.fillMaxSize()) {
         val W = maxWidth
         val H = maxHeight
         val landscape = W > H
+        val pinned: @Composable () -> Unit = {
+            Column(Modifier.fillMaxWidth().background(Color(0xFF0A0A0A)).padding(horizontal = 12.dp, vertical = 8.dp)) { controls() }
+        }
         if (landscape) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    val boardSize = minOf(H - 20.dp, W * 0.58f)
+                Row(Modifier.fillMaxSize().padding(start = 12.dp, top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    // board stays put on the left, as big as the height allows
+                    val boardSize = minOf(H - 34.dp, W * 0.58f)
                     Column(Modifier.width(boardSize), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         evalBar()
                         board(Modifier.size(boardSize - 18.dp))
                     }
                     val dir = if (Store.lang == "en") LayoutDirection.Ltr else LayoutDirection.Rtl
                     CompositionLocalProvider(LocalLayoutDirection provides dir) {
-                        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            header(); summary(); controls()
-                            Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                info(); graph(); movesList(); export()
-                            }
+                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                            Column(
+                                Modifier.weight(1f).verticalScroll(scroll).padding(end = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) { header(); summary(); info(); graph(); movesList(); export() }
+                            pinned()
                         }
                     }
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                header(); summary()
-                // leave room under the board for the buttons and the move explanation
-                val boardSize = minOf(W, H - 330.dp).coerceAtLeast(220.dp)
-                evalBar()
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { board(Modifier.size(boardSize)) }
-                controls()
-                Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    header(); summary(); evalBar()
+                    // big board, but the explanation under it still shows on a tablet without scrolling
+                    val boardSize = minOf(W - 24.dp, H * 0.62f)
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { board(Modifier.size(boardSize)) }
                     info(); graph(); movesList(); export()
                 }
+                pinned()
             }
         }
     }
