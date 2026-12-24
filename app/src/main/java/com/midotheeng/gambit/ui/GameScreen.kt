@@ -318,11 +318,13 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
 
     // ---------- layout: board and buttons always on screen, only the details scroll ----------
     BoxWithConstraints(modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)) {
-        val landscape = maxWidth > maxHeight
+        val W = maxWidth
+        val H = maxHeight
+        val landscape = W > H
         if (landscape) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    val boardSize = minOf(maxHeight - 20.dp, maxWidth * 0.58f)
+                    val boardSize = minOf(H - 20.dp, W * 0.58f)
                     Column(Modifier.width(boardSize), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         evalBar()
                         board(Modifier.size(boardSize - 18.dp))
@@ -342,7 +344,7 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 header(); summary()
                 // leave room under the board for the buttons and the move explanation
-                val boardSize = minOf(maxWidth, maxHeight - 330.dp).coerceAtLeast(220.dp)
+                val boardSize = minOf(W, H - 330.dp).coerceAtLeast(220.dp)
                 evalBar()
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { board(Modifier.size(boardSize)) }
                 controls()
