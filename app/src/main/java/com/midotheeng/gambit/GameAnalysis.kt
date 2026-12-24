@@ -242,34 +242,120 @@ object GameAnalysis {
         return sb.toString()
     }
 
-    /** Renders a position as a PNG-ready bitmap (board colours as in the app). */
-    fun image(ctx: Context, pos: Position, flipped: Boolean, last: Move?): Bitmap {
-        val size = 960
+    private const val LIGHT = 0xFFF0D9B5.toInt()
+    private const val DARK = 0xFFB58863.toInt()
+    private fun blend(base: Int, over: Int, a: Float): Int {
+        fun ch(c: Int, sh: Int) = (c shr sh) and 255
+        val r = (ch(base, 16) * (1 - a) + ch(over, 16) * a).toInt()
+        val g = (ch(base, 8) * (1 - a) + ch(over, 8) * a).toInt()
+        val b = (ch(base, 0) * (1 - a) + ch(over, 0) * a).toInt()
+        return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    }
+    private const val HL = 0xFFCDD26A.toInt()
+    private const val RED = 0xFFE53935.toInt()
+    private const val GREEN = 0xFF4CAF50.toInt()
+
+    /**
+     * Draws one board picture. [bad]/[good] squares get a red/green tint;
+     * [caption] adds a strip on top (used for GIF frames).
+     */
+    fun render(
+        ctx: Context, pos: Position, flipped: Boolean, last: Move?, size: Int = 960,
+        bad: Int = -1, good: Int = -1, caption: String? = null, captionColor: Int = 0xFFFFFFFF.toInt(),
+        cache: MutableMap<Int, Bitmap> = mutableMapOf(),
+    ): Bitmap {
+        val strip = if (caption != null) size / 9 else 0
         val cell = size / 8
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bmp = Bitmap.createBitmap(size, size + strip, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        val light = 0xFFF0D9B5.toInt(); val dark = 0xFFB58863.toInt(); val hl = 0x99CDD26A.toInt()
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = cell * 0.2f; isFakeBoldText = true }
-        val cache = mutableMapOf<Int, Bitmap>()
+        if (caption != null) {
+            paint.color = 0xFF000000.toInt()
+            c.drawRect(0f, 0f, size.toFloat(), strip.toFloat(), paint)
+            val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = strip * 0.48f; isFakeBoldText = true; color = captionColor }
+            c.drawText(caption, strip * 0.3f, strip * 0.66f, tp)
+            val brand = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = strip * 0.32f; color = RED; textAlign = Paint.Align.RIGHT }
+            c.drawText("Gambit", size - strip * 0.3f, strip * 0.62f, brand)
+        }
         for (s in 0 until 64) {
             val f = s and 7; val r = s shr 3
             val col = if (flipped) 7 - f else f
             val row = if (flipped) r else 7 - r
-            val rect = Rect(col * cell, row * cell, (col + 1) * cell, (row + 1) * cell)
-            paint.color = if ((f + r) % 2 == 1) light else dark
+            val rect = Rect(col * cell, strip + row * cell, (col + 1) * cell, strip + (row + 1) * cell)
+            val base = if ((f + r) % 2 == 1) LIGHT else DARK
+            paint.color = when {
+                s == bad -> blend(base, RED, 0.6f)
+                s == good -> blend(base, GREEN, 0.6f)
+                last != null && (s == last.from || s == last.to) -> blend(base, HL, 0.6f)
+                else -> base
+            }
             c.drawRect(rect, paint)
-            if (last != null && (s == last.from || s == last.to)) { paint.color = hl; c.drawRect(rect, paint) }
             val p = pos.pieceAt(s)
             if (p != 0) {
                 val b = cache.getOrPut(p) { BitmapFactory.decodeResource(ctx.resources, pieceRes(p)) }
                 c.drawBitmap(b, null, rect, paint)
             }
-            text.color = if ((f + r) % 2 == 1) dark else light
+            text.color = if ((f + r) % 2 == 1) DARK else LIGHT
             if (col == 0) c.drawText("${r + 1}", rect.left + cell * 0.05f, rect.top + cell * 0.22f, text)
             if (row == 7) c.drawText("${'a' + f}", rect.right - cell * 0.18f, rect.bottom - cell * 0.06f, text)
         }
         return bmp
+    }
+
+    fun image(ctx: Context, pos: Position, flipped: Boolean, last: Move?): Bitmap = render(ctx, pos, flipped, last)
+
+    /**
+     * The whole game as an animated GIF, made on the phone: one frame per move, your mistakes marked,
+     * the move and its symbol written on top. [msPerMove] sets the speed.
+     */
+    fun gif(ctx: Context, g: ReviewGame, a: Analysis?, out: java.io.OutputStream, msPerMove: Int, progress: (Int, Int) -> Unit) {
+        val size = 480
+        val strip = size / 9
+        val pal = com.midotheeng.gambit.chess.GifWriter.palette(intArrayOf(
+            LIGHT, DARK, blend(LIGHT, HL, 0.6f), blend(DARK, HL, 0.6f), blend(LIGHT, RED, 0.6f), blend(DARK, RED, 0.6f),
+            blend(LIGHT, GREEN, 0.6f), blend(DARK, GREEN, 0.6f), 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), RED,
+            0xFFFF9800.toInt(), 0xFFFFCA28.toInt(), 0xFF66BB6A.toInt(),
+        ))
+        val gw = com.midotheeng.gambit.chess.GifWriter(java.io.BufferedOutputStream(out), size, size + strip, pal)
+        val cache = mutableMapOf<Int, Bitmap>()
+        val px = IntArray(size * (size + strip))
+        val n = g.moves.size
+        val classes = a?.let { an -> List(n) { classify(an, g, it) } }
+        for (k in 0..n) {
+            val last = if (k > 0) g.moves[k - 1] else null
+            val c = if (k > 0) classes?.get(k - 1) else null
+            val caption: String
+            var color = 0xFFFFFFFF.toInt()
+            var bad = -1
+            if (k == 0) caption = "${t("ضد", "vs")} ${g.rec.opponent}"
+            else {
+                val mi = k - 1
+                val no = g.positions[mi].fullmoveNumber()
+                val dots = if (g.moverWhite(mi)) "." else "..."
+                val sym = c?.symbol?.takeIf { it != "✓" } ?: ""
+                caption = "$no$dots ${g.sans[mi]}$sym"
+                when (c) {
+                    MoveClass.BLUNDER -> { color = RED; bad = last!!.to }
+                    MoveClass.MISTAKE -> { color = 0xFFFF9800.toInt(); bad = last!!.to }
+                    MoveClass.INACCURACY -> color = 0xFFFFCA28.toInt()
+                    MoveClass.BEST -> color = 0xFF66BB6A.toInt()
+                    else -> {}
+                }
+            }
+            val bmp = render(ctx, g.positions[k], !g.rec.userWhite, last, size, bad = bad, caption = caption, captionColor = color, cache = cache)
+            bmp.getPixels(px, 0, size, 0, 0, size, size + strip)
+            bmp.recycle()
+            val delay = when {
+                k == 0 -> 1500
+                k == n -> 3500
+                c == MoveClass.BLUNDER || c == MoveClass.MISTAKE -> msPerMove * 2 // linger on mistakes
+                else -> msPerMove
+            }
+            gw.frame(px, delay)
+            progress(k + 1, n + 1)
+        }
+        gw.finish()
     }
 
     /** A game pasted as PGN text. */

@@ -61,6 +61,7 @@ import com.midotheeng.gambit.Store
 import com.midotheeng.gambit.open
 import com.midotheeng.gambit.t
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val Inacc = Color(0xFFFFCA28)
@@ -123,6 +124,25 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
         if (uri != null) runCatching {
             ctx.contentResolver.openOutputStream(uri)?.use { it.write(GameAnalysis.pgn(game, a).toByteArray()) }
             Toast.makeText(ctx, t("اتحفظ PGN ✓", "PGN saved ✓"), Toast.LENGTH_SHORT).show()
+        }
+    }
+    var gifProgress by remember(gameId) { mutableStateOf(-1f) } // -1 = not making a GIF
+    var gifSpeed by rememberSaveable { mutableIntStateOf(900) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val saveGif = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/gif")) { uri ->
+        if (uri != null) {
+            gifProgress = 0f
+            scope.launch {
+                val ok = withContext(Dispatchers.Default) {
+                    runCatching {
+                        ctx.contentResolver.openOutputStream(uri)?.use { os ->
+                            GameAnalysis.gif(ctx, game, a, os, gifSpeed) { d, total -> gifProgress = d / total.toFloat() }
+                        }
+                    }.isSuccess
+                }
+                gifProgress = -1f
+                Toast.makeText(ctx, if (ok) t("اتحفظ الـ GIF ✓", "GIF saved ✓") else t("معرفتش أعمل الـ GIF", "Couldn't make the GIF"), Toast.LENGTH_SHORT).show()
+            }
         }
     }
     val savePng = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
@@ -307,6 +327,25 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
     }
 
     val export: @Composable () -> Unit = {
+        Panel {
+            H2(t("اعمل GIF للماتش", "Make a GIF of the game"))
+            Small(t("الأبلكيشن بيعمله على الموبايل: نقلة نقلة، وغلطاتك متعلّم عليها، وبيقف أطول شوية عند كل غلطة.", "Made right on your phone: move by move, with your mistakes marked, pausing a little longer on each mistake."))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(1500 to t("بطيء", "Slow"), 900 to t("عادي", "Normal"), 500 to t("سريع", "Fast")).forEach { (ms, name) ->
+                    androidx.compose.material3.FilterChip(
+                        gifSpeed == ms, { gifSpeed = ms }, { Text(name) },
+                        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White),
+                    )
+                }
+            }
+            if (gifProgress >= 0f) {
+                Small(t("بعمل الـ GIF… ${(gifProgress * 100).toInt()}%", "Making the GIF… ${(gifProgress * 100).toInt()}%"), Gold)
+                Bar(gifProgress)
+            } else GoldButton(t("احفظ GIF", "Save GIF"), Modifier.fillMaxWidth()) {
+                saveGif.launch("${rec.opponent}-${rec.id.substringAfterLast(':')}.gif".replace(Regex("[^A-Za-z0-9._-]"), "_"))
+            }
+            if (a == null) Small(t("لو استنيت التحليل يخلص، الـ GIF هيبقى فيه علامات الغلطات.", "Wait for the analysis to finish and the GIF will include the mistake marks."))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             GhostButton(t("احفظ PGN", "Save PGN"), Modifier.weight(1f)) {
                 savePgn.launch("${rec.opponent}-${rec.id.substringAfterLast(':')}.pgn".replace(Regex("[^A-Za-z0-9._-]"), "_"))
