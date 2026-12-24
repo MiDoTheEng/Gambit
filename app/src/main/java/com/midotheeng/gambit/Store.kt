@@ -72,11 +72,25 @@ data class GameRec(
     var mistakes: Int = -1, // -1 = not analysed yet
     var moves: String = "",  // UCI moves separated by spaces, for the game review
     var startFen: String = "",
+    var whiteName: String = "",
+    var blackName: String = "",
+    var whiteElo: Int = 0,      // 0 = unknown
+    var blackElo: Int = 0,
 ) {
+    /** "name (rating)" for one side, falling back to the usernames we know. */
+    fun player(white: Boolean): String {
+        val name = (if (white) whiteName else blackName).ifBlank {
+            if (white == userWhite) (if (site == "Chess.com") Store.chesscomUser else Store.lichessUser).ifBlank { "Me" } else opponent
+        }
+        val elo = if (white) whiteElo else blackElo
+        return if (elo > 0) "$name ($elo)" else name
+    }
+
     fun toJson() = JSONObject().apply {
         put("id", id); put("site", site); put("url", url); put("date", date); put("opponent", opponent)
         put("userWhite", userWhite); put("result", result); put("speed", speed); put("mistakes", mistakes)
         put("moves", moves); put("startFen", startFen)
+        put("wn", whiteName); put("bn", blackName); put("we", whiteElo); put("be", blackElo)
     }
 
     companion object {
@@ -84,6 +98,7 @@ data class GameRec(
             o.getString("id"), o.getString("site"), o.optString("url"), o.optLong("date"),
             o.optString("opponent"), o.optBoolean("userWhite"), o.optString("result"),
             o.optString("speed"), o.optInt("mistakes", -1), o.optString("moves"), o.optString("startFen"),
+            o.optString("wn"), o.optString("bn"), o.optInt("we"), o.optInt("be"),
         )
     }
 }

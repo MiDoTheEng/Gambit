@@ -207,9 +207,8 @@ object GameAnalysis {
     // ---------------- export ----------------
 
     fun pgn(g: ReviewGame, a: Analysis?): String {
-        val me = "Me"
-        val white = if (g.rec.userWhite) me else g.rec.opponent
-        val black = if (g.rec.userWhite) g.rec.opponent else me
+        val white = g.rec.whiteName.ifBlank { g.rec.player(true) }
+        val black = g.rec.blackName.ifBlank { g.rec.player(false) }
         val result = when (g.rec.result) {
             "W" -> if (g.rec.userWhite) "1-0" else "0-1"
             "L" -> if (g.rec.userWhite) "0-1" else "1-0"
@@ -220,6 +219,8 @@ object GameAnalysis {
         sb.append("[Event \"${g.rec.site} game\"]\n[Site \"${g.rec.url}\"]\n")
         sb.append("[Date \"${java.time.LocalDate.ofEpochDay(g.rec.date).toString().replace('-', '.')}\"]\n")
         sb.append("[White \"$white\"]\n[Black \"$black\"]\n[Result \"$result\"]\n")
+        if (g.rec.whiteElo > 0) sb.append("[WhiteElo \"${g.rec.whiteElo}\"]\n")
+        if (g.rec.blackElo > 0) sb.append("[BlackElo \"${g.rec.blackElo}\"]\n")
         if (g.start.toFen() != Position.START) sb.append("[SetUp \"1\"]\n[FEN \"${g.start.toFen()}\"]\n")
         sb.append("[Annotator \"Gambit (Stockfish)\"]\n\n")
         for (ply in g.moves.indices) {
@@ -263,20 +264,35 @@ object GameAnalysis {
         ctx: Context, pos: Position, flipped: Boolean, last: Move?, size: Int = 960,
         bad: Int = -1, good: Int = -1, caption: String? = null, captionColor: Int = 0xFFFFFFFF.toInt(),
         cache: MutableMap<Int, Bitmap> = mutableMapOf(),
+        top: String? = null,    // player shown above the board (opponent)
+        bottom: String? = null, // player shown below the board (you)
     ): Bitmap {
-        val strip = if (caption != null) size / 9 else 0
+        val bars = top != null || bottom != null || caption != null
+        val strip = if (bars) size / 10 else 0
         val cell = size / 8
-        val bmp = Bitmap.createBitmap(size, size + strip, Bitmap.Config.ARGB_8888)
+        val bmp = Bitmap.createBitmap(size, size + strip * 2, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = cell * 0.2f; isFakeBoldText = true }
-        if (caption != null) {
+        if (bars) {
             paint.color = 0xFF000000.toInt()
             c.drawRect(0f, 0f, size.toFloat(), strip.toFloat(), paint)
-            val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = strip * 0.48f; isFakeBoldText = true; color = captionColor }
-            c.drawText(caption, strip * 0.3f, strip * 0.66f, tp)
-            val brand = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = strip * 0.32f; color = RED; textAlign = Paint.Align.RIGHT }
-            c.drawText("Gambit", size - strip * 0.3f, strip * 0.62f, brand)
+            c.drawRect(0f, (strip + size).toFloat(), size.toFloat(), (size + 2 * strip).toFloat(), paint)
+            val name = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = strip * 0.44f; isFakeBoldText = true; color = 0xFFFFFFFF.toInt() }
+            fun fit(t: String, maxW: Float): String {
+                var s = t
+                while (s.length > 3 && name.measureText(s) > maxW) s = s.dropLast(2)
+                return if (s == t) t else s.trimEnd() + "…"
+            }
+            top?.let { c.drawText(fit(it, size * 0.68f), strip * 0.3f, strip * 0.66f, name) }
+            val brand = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = strip * 0.34f; color = RED; isFakeBoldText = true; textAlign = Paint.Align.RIGHT }
+            c.drawText("Gambit", size - strip * 0.3f, strip * 0.64f, brand)
+            val by = size + strip + strip * 0.66f
+            bottom?.let { c.drawText(fit(it, size * 0.55f), strip * 0.3f, by, name) }
+            caption?.let {
+                val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = strip * 0.48f; isFakeBoldText = true; color = captionColor; textAlign = Paint.Align.RIGHT }
+                c.drawText(it, size - strip * 0.3f, by, tp)
+            }
         }
         for (s in 0 until 64) {
             val f = s and 7; val r = s shr 3
@@ -303,7 +319,8 @@ object GameAnalysis {
         return bmp
     }
 
-    fun image(ctx: Context, pos: Position, flipped: Boolean, last: Move?): Bitmap = render(ctx, pos, flipped, last)
+    fun image(ctx: Context, pos: Position, flipped: Boolean, last: Move?, rec: GameRec? = null): Bitmap =
+        render(ctx, pos, flipped, last, top = rec?.player(!rec.userWhite), bottom = rec?.player(rec.userWhite))
 
     /**
      * The whole game as an animated GIF, made on the phone: one frame per move, your mistakes marked,
@@ -311,15 +328,17 @@ object GameAnalysis {
      */
     fun gif(ctx: Context, g: ReviewGame, a: Analysis?, out: java.io.OutputStream, msPerMove: Int, progress: (Int, Int) -> Unit) {
         val size = 480
-        val strip = size / 9
+        val strip = size / 10
         val pal = com.midotheeng.gambit.chess.GifWriter.palette(intArrayOf(
             LIGHT, DARK, blend(LIGHT, HL, 0.6f), blend(DARK, HL, 0.6f), blend(LIGHT, RED, 0.6f), blend(DARK, RED, 0.6f),
             blend(LIGHT, GREEN, 0.6f), blend(DARK, GREEN, 0.6f), 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), RED,
             0xFFFF9800.toInt(), 0xFFFFCA28.toInt(), 0xFF66BB6A.toInt(),
         ))
-        val gw = com.midotheeng.gambit.chess.GifWriter(java.io.BufferedOutputStream(out), size, size + strip, pal)
+        val gw = com.midotheeng.gambit.chess.GifWriter(java.io.BufferedOutputStream(out), size, size + 2 * strip, pal)
         val cache = mutableMapOf<Int, Bitmap>()
-        val px = IntArray(size * (size + strip))
+        val px = IntArray(size * (size + 2 * strip))
+        val opp = g.rec.player(!g.rec.userWhite)
+        val me = g.rec.player(g.rec.userWhite)
         val n = g.moves.size
         val classes = a?.let { an -> List(n) { classify(an, g, it) } }
         for (k in 0..n) {
@@ -328,7 +347,7 @@ object GameAnalysis {
             val caption: String
             var color = 0xFFFFFFFF.toInt()
             var bad = -1
-            if (k == 0) caption = "${t("ضد", "vs")} ${g.rec.opponent}"
+            if (k == 0) caption = ""
             else {
                 val mi = k - 1
                 val no = g.positions[mi].fullmoveNumber()
@@ -343,8 +362,17 @@ object GameAnalysis {
                     else -> {}
                 }
             }
-            val bmp = render(ctx, g.positions[k], !g.rec.userWhite, last, size, bad = bad, caption = caption, captionColor = color, cache = cache)
-            bmp.getPixels(px, 0, size, 0, 0, size, size + strip)
+            val result = if (k == n) when (g.rec.result) {
+                "W" -> if (g.rec.userWhite) "1-0" else "0-1"
+                "L" -> if (g.rec.userWhite) "0-1" else "1-0"
+                else -> "½-½"
+            } else null
+            val bmp = render(
+                ctx, g.positions[k], !g.rec.userWhite, last, size, bad = bad,
+                caption = if (result != null) "$caption  $result" else caption, captionColor = color, cache = cache,
+                top = opp, bottom = me,
+            )
+            bmp.getPixels(px, 0, size, 0, 0, size, size + 2 * strip)
             bmp.recycle()
             val delay = when {
                 k == 0 -> 1500
@@ -377,6 +405,8 @@ object GameAnalysis {
             "pgn:" + Integer.toHexString((start.toFen() + uci).hashCode()), "PGN",
             Pgn.header(text, "Site")?.takeIf { it.startsWith("http") } ?: "",
             today(), if (me) b else w, me, result, "pgn", -1, uci, start.toFen(),
+            w.takeIf { it != "?" } ?: "", b.takeIf { it != "?" } ?: "",
+            Pgn.header(text, "WhiteElo")?.toIntOrNull() ?: 0, Pgn.header(text, "BlackElo")?.toIntOrNull() ?: 0,
         )
         synchronized(Store) {
             if (Store.games.none { it.id == rec.id }) Store.games.add(0, rec)

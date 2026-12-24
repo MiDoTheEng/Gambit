@@ -75,7 +75,9 @@ object Sources {
             val opp = if (userWhite) bName else wName
             out += FullGame(
                 GameRec(id, "Lichess", "https://lichess.org/" + o.getString("id"), epochDay(o.optLong("createdAt")),
-                    opp, userWhite, result, o.optString("speed")),
+                    opp, userWhite, result, o.optString("speed"),
+                    whiteName = wName, blackName = bName,
+                    whiteElo = w?.optInt("rating") ?: 0, blackElo = b?.optInt("rating") ?: 0),
                 start, moves,
             )
         }
@@ -115,7 +117,9 @@ object Sources {
                 val id = "cc:" + (g.optString("uuid").ifBlank { url.substringAfterLast('/') })
                 out += FullGame(
                     GameRec(id, "Chess.com", url, epochDay(g.optLong("end_time") * 1000),
-                        (if (userWhite) b else w).optString("username"), userWhite, result, tc),
+                        (if (userWhite) b else w).optString("username"), userWhite, result, tc,
+                        whiteName = w.optString("username"), blackName = b.optString("username"),
+                        whiteElo = w.optInt("rating"), blackElo = b.optInt("rating")),
                     start, moves,
                 )
             }

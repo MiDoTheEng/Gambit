@@ -44,7 +44,10 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             synchronized(Store) {
                 // older records saved before reviews existed: give them their moves
                 fetched.forEach { g ->
-                    known[g.rec.id]?.let { k -> if (k.moves.isBlank()) { k.moves = g.rec.moves; k.startFen = g.rec.startFen } }
+                    known[g.rec.id]?.let { k ->
+                        if (k.moves.isBlank()) { k.moves = g.rec.moves; k.startFen = g.rec.startFen }
+                        if (k.whiteName.isBlank()) { k.whiteName = g.rec.whiteName; k.blackName = g.rec.blackName; k.whiteElo = g.rec.whiteElo; k.blackElo = g.rec.blackElo }
+                    }
                 }
                 fresh.forEach { Store.games += it.rec }
                 Store.games.sortByDescending { it.date }

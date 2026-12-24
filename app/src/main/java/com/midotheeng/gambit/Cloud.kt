@@ -222,6 +222,9 @@ object Cloud {
                 else {
                     if (g.mistakes > mine.mistakes) mine.mistakes = g.mistakes
                     if (mine.moves.isBlank() && g.moves.isNotBlank()) { mine.moves = g.moves; mine.startFen = g.startFen }
+                    if (mine.whiteName.isBlank() && g.whiteName.isNotBlank()) {
+                        mine.whiteName = g.whiteName; mine.blackName = g.blackName; mine.whiteElo = g.whiteElo; mine.blackElo = g.blackElo
+                    }
                 }
             }
             Store.games.clear(); Store.games += local.values.sortedByDescending { it.date }.take(200)

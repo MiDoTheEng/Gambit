@@ -147,7 +147,7 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
     }
     val savePng = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
         if (uri != null) runCatching {
-            val bmp = GameAnalysis.image(ctx, game.positions[ply], !rec.userWhite, if (ply > 0) game.moves[ply - 1] else null)
+            val bmp = GameAnalysis.image(ctx, game.positions[ply], !rec.userWhite, if (ply > 0) game.moves[ply - 1] else null, rec)
             ctx.contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
             Toast.makeText(ctx, t("اتحفظت الصورة ✓", "Image saved ✓"), Toast.LENGTH_SHORT).show()
         }
@@ -164,7 +164,7 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
     val header: @Composable () -> Unit = {
         RowSpaced {
             Column(Modifier.weight(1f)) {
-                H2(t("ضد ${rec.opponent}", "vs ${rec.opponent}"), Gold)
+                H2(t("ضد ${rec.player(!rec.userWhite)}", "vs ${rec.player(!rec.userWhite)}"), Gold)
                 Small(
                     "${rec.site} • ${if (rec.userWhite) t("⚪ انت بالأبيض", "⚪ you had White") else t("⚫ انت بالأسود", "⚫ you had Black")} • " +
                         when (rec.result) { "W" -> t("كسبت", "won"); "L" -> t("خسرت", "lost"); else -> t("تعادل", "draw") }
