@@ -187,6 +187,11 @@ object Store {
     var reminderMin: Int
         get() = prefs.getInt("reminderMin", 20 * 60)
         set(v) { prefs.edit().putInt("reminderMin", v).apply(); bump() }
+    /** When settings were last saved by hand; the newest wins between devices. */
+    var settingsAt: Long
+        get() = prefs.getLong("settingsAt", 0)
+        set(v) { prefs.edit().putLong("settingsAt", v).apply() }
+    val app: Context get() = ctx
     val timerKey: String get() = prefs.getString("timerKey", "") ?: ""
     val timerEnd: Long get() = prefs.getLong("timerEnd", 0)
     val timerLeft: Long get() = prefs.getLong("timerLeft", 0)
@@ -249,7 +254,7 @@ object Store {
     }
 
     @Synchronized
-    fun save() {
+    fun save(changed: Boolean = true) {
         val m = JSONArray(); mistakes.forEach { m.put(it.toJson()) }
         file("mistakes.json").writeText(m.toString())
         val g = JSONArray(); games.forEach { g.put(it.toJson()) }
@@ -274,7 +279,7 @@ object Store {
         o.put("notes", JSONArray().apply { notes.forEach { put(it.toJson()) } })
         o.put("remote", Cloud.writeRemoteDevices())
         file("stats.json").writeText(o.toString())
-        dirty = true
+        if (changed) dirty = true
         bump()
     }
 

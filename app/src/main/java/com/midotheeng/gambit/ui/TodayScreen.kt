@@ -118,10 +118,25 @@ fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () ->
             Body(t("١. هو عمل إيه بنقلته؟ بيهدد إيه؟\n٢. عندي كش؟ أكل؟ تهديد؟\n٣. نقلتي دي بتسيب حاجة؟", "1. What did their move do? What does it threaten?\n2. Do I have a check, capture or threat?\n3. Does my move leave anything hanging?"))
         }
 
+        // phone <-> tablet
+        Panel {
+            H2(t("بين التليفون والتابلت", "Between phone and tablet"))
+            if (Store.ghToken.isBlank()) {
+                Small(t("لسه مش متوصل على الجهاز ده. افتح الإعدادات وحط توكن GitHub على كل جهاز مرة واحدة.", "Not connected on this device yet. Open Settings and add a GitHub token once on each device."))
+                GhostButton(t("وصّل الجهاز ده", "Connect this device"), Modifier.fillMaxWidth()) { settings = true }
+            } else {
+                Small(Store.cloudStatus.ifBlank { t("متوصل، ولسه متزامنش.", "Connected, not synced yet.") })
+                GhostButton(t("زامن التقدّم دلوقتي", "Sync progress now"), Modifier.fillMaxWidth()) {
+                    Store.cloudStatus = t("بزامن…", "Syncing…")
+                    com.midotheeng.gambit.Cloud.syncInBackground()
+                }
+            }
+        }
+
         // sync
         Panel {
             RowSpaced {
-                H2(t("المزامنة", "Sync"))
+                H2(t("مزامنة الماتشات", "Games sync"))
                 Text(
                     if (Store.lastSync == 0L) t("لسه", "never") else SimpleDateFormat("d MMM HH:mm", if (Store.lang == "en") Locale.ENGLISH else Locale("ar")).format(Date(Store.lastSync)),
                     color = Muted, fontSize = 13.sp,

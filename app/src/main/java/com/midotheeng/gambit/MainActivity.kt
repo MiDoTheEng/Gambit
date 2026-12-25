@@ -7,7 +7,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
@@ -31,10 +34,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.midotheeng.gambit.ui.CourseScreen
 import com.midotheeng.gambit.ui.GameScreen
 import com.midotheeng.gambit.ui.OpeningScreen
@@ -180,13 +185,15 @@ fun App() {
             return@Scaffold
         }
         saved.SaveableStateProvider("tab:$tab") {
-            when (tab) {
-                0 -> TodayScreen(m, goTactics = { th -> theme = th; tab = 2 }, goReview = { tab = 1 }, openLine = openLine)
+            // on the tablet, reading screens stay a comfortable width instead of stretching edge to edge
+            val narrow = Modifier.padding(pad).widthIn(max = 760.dp)
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { when (tab) {
+                0 -> TodayScreen(narrow, goTactics = { th -> theme = th; tab = 2 }, goReview = { tab = 1 }, openLine = openLine)
                 1 -> ReviewScreen(m, openGame)
                 2 -> TacticsScreen(m, theme, onTheme = { theme = it })
-                3 -> CourseScreen(m, goTactics = { th -> theme = th; tab = 2 }, openLine = openLine)
-                else -> ProgressScreen(m, openGame)
-            }
+                3 -> CourseScreen(narrow, goTactics = { th -> theme = th; tab = 2 }, openLine = openLine)
+                else -> ProgressScreen(narrow, openGame)
+            } }
         }
     }
 }

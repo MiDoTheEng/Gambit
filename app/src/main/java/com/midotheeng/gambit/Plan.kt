@@ -185,6 +185,7 @@ object Plan {
     fun setDone(key: String, on: Boolean) {
         synchronized(Store) { Store.planLog[key] = System.currentTimeMillis() * (if (on) 1 else -1) }
         Store.save()
+        Cloud.syncInBackground(onlyIfDirty = true)
     }
 
     fun allDone(d: Long = today()) = steps(d).all { done(it.id, d) }

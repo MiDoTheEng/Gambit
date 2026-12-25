@@ -341,11 +341,11 @@ fun SettingsDialog(onClose: () -> Unit) {
                 // ---- progress on all devices ----
                 H2(t("التقدّم على كل أجهزتك", "Progress on all your devices"), Gold)
                 Small(t(
-                    "حط نفس التوكن على التليفون والتابلت، والتقدّم هيبقى واحد على الاتنين. بيتحفظ في Gist سري على حسابك في GitHub. اعمل التوكن مرة واحدة، وعلّم على gist بس.",
-                    "Put the same token on your phone and tablet and your progress stays the same on both. It's saved in a secret Gist on your GitHub account. Create the token once, with only the gist box ticked.",
+                    "اعمل توكن من الزرار ده على كل جهاز، بنفس حساب GitHub، والصقه هنا. اختار Expiration: No expiration، وسيب علامة gist بس. التقدّم بيتحفظ في Gist سري على حسابك.",
+                    "On each device, create a token with this button using the same GitHub account, and paste it here. Choose Expiration: No expiration, with only the gist box ticked. Progress is saved in a secret Gist on your account.",
                 ))
                 GhostButton(t("اعمل توكن على GitHub ↗", "Create a GitHub token ↗"), Modifier.fillMaxWidth()) {
-                    ctx.open("https://github.com/settings/tokens/new?scopes=gist&description=Gambit%20sync")
+                    ctx.open("https://github.com/settings/tokens/new?scopes=gist&description=Gambit%20" + android.net.Uri.encode(android.os.Build.MODEL))
                 }
                 OutlinedTextField(
                     token, { token = it.trim() }, label = { Text(t("توكن GitHub", "GitHub token")) }, singleLine = true,
@@ -375,9 +375,12 @@ fun SettingsDialog(onClose: () -> Unit) {
                 Store.dailyTarget = (target.toIntOrNull() ?: 10).coerceIn(3, 50)
                 Store.autoSync = auto
                 Store.lang = lang
-                if (token != Store.ghToken) { Store.ghToken = token; Store.gistId = ""; Cloud.syncInBackground() }
+                if (token != Store.ghToken) { Store.ghToken = token; Store.gistId = "" }
+                Cloud.syncInBackground()
                 Store.reminderOn = remind
                 Store.reminderMin = remindAt
+                Store.settingsAt = System.currentTimeMillis()
+                Store.dirty = true
                 Reminders.schedule(ctx)
                 SyncWorker.schedule(ctx)
                 onClose()

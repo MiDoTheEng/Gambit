@@ -150,7 +150,19 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Store.init(ctx)
         when (intent.action) {
-            Reminders.DAILY -> { Reminders.daily(ctx); Reminders.schedule(ctx) }
+            Reminders.DAILY -> {
+                Reminders.schedule(ctx)
+                if (Store.ghToken.isBlank()) { Reminders.daily(ctx); return }
+                // ask first: the plan may already be finished on the other device
+                val pending = goAsync()
+                Thread {
+                    val sync = Thread { Cloud.sync() }
+                    sync.start()
+                    sync.join(7000) // offline or slow: remind anyway
+                    runCatching { Reminders.daily(ctx) }
+                    pending.finish()
+                }.start()
+            }
             Reminders.TIMER -> StudyTimer.finishIfOver(ctx)?.let { Reminders.partOver(ctx, it) }
             // restart, app update, clock or time-zone change: alarms must be set again
             else -> { Reminders.schedule(ctx); Reminders.scheduleTimer(ctx) }

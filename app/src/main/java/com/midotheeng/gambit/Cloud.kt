@@ -8,11 +8,13 @@ import java.net.URL
 /**
  * Keeps progress the same on every device through one private GitHub Gist.
  * Each sync is: download, merge with what's on this device, upload the result.
- * Runs only when the app opens, when it goes to the background with changes, and after a games sync.
+ * Runs when the app opens, when it goes to the background with changes, when a part of the plan is
+ * finished, just before the daily reminder, and after a games sync. Nothing polls in between.
  *
  * Merge rules
  *  - daily counts and theme counts are kept per device and added up, so training on two devices the same day adds up
  *  - mistake cards and opening lines: the most recently reviewed copy wins
+ *  - plan ticks, own notes, reminder and target settings: the newest change wins
  *  - games, ratings, finished lessons: union
  */
 object Cloud {
@@ -103,7 +105,7 @@ object Cloud {
             c.setRequestProperty("Authorization", "Bearer ${Store.ghToken}")
             try { c.inputStream.bufferedReader().use { it.readText() } } finally { c.disconnect() }
         } else f.optString("content")
-        return runCatching { JSONObject(text) }.getOrNull()
+        return if (text.isBlank()) null else JSONObject(text)
     }
 
     @Volatile private var running = false
@@ -114,8 +116,10 @@ object Cloud {
         running = true
         return try {
             var id = findGist()
-            val remote = id?.let { runCatching { download(it) }.getOrNull() }
+            // a failed download must stop here: uploading without merging would drop the other device's changes
+            val remote = id?.let { download(it) }
             if (remote != null) merge(remote)
+            Store.dirty = false // anything changed from here on goes up next time
             val doc = snapshot().toString()
             if (id == null) {
                 val created = JSONObject(call("POST", "/gists", gistBody(doc).put("public", false).toString()))
@@ -124,13 +128,12 @@ object Cloud {
             } else {
                 patch("/gists/$id", gistBody(doc).toString())
             }
-            Store.dirty = false
-            Store.save()
-            Store.dirty = false
+            Store.save(changed = false)
             Store.cloudStatus = t("اتزامن ✓ ", "Synced ✓ ") +
                 java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.US).format(java.util.Date())
             true
         } catch (e: Exception) {
+            Store.dirty = true
             Store.cloudStatus = t("المزامنة وقفت: ", "Sync failed: ") + (e.message ?: "")
             if (e.message?.contains("404") == true) Store.gistId = ""
             false
@@ -199,6 +202,8 @@ object Cloud {
             })
             .put("plan", JSONObject(Store.planLog as Map<*, *>))
             .put("notes", JSONArray().apply { Store.notes.forEach { put(it.toJson()) } })
+            .put("settings", JSONObject().put("at", Store.settingsAt).put("reminderOn", Store.reminderOn)
+                .put("reminderMin", Store.reminderMin).put("target", Store.dailyTarget).put("difficulty", Store.difficulty))
             .put("bestStreak", Store.bestStreak)
     }
 
@@ -270,6 +275,17 @@ object Cloud {
                 if (mine == null || n.updated > mine.updated) local[n.id] = n
             }
             Store.notes.clear(); Store.notes += local.values.sortedBy { it.updated }
+        }
+
+        r.optJSONObject("settings")?.let { s ->
+            if (s.optLong("at") > Store.settingsAt) {
+                Store.reminderOn = s.optBoolean("reminderOn", Store.reminderOn)
+                Store.reminderMin = s.optInt("reminderMin", Store.reminderMin)
+                Store.dailyTarget = s.optInt("target", Store.dailyTarget)
+                Store.difficulty = s.optString("difficulty", Store.difficulty)
+                Store.settingsAt = s.optLong("at")
+                Reminders.schedule(Store.app)
+            }
         }
 
         val best = r.optInt("bestStreak")
