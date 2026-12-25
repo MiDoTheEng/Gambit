@@ -162,13 +162,7 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
     }
 
     val summary: @Composable () -> Unit = {
-        if (a == null) {
-            if (error.isNotBlank()) Small(error, Bad)
-            else {
-                Small(t("المحرك بيحلل الماتش… ${done}/${n + 1}", "The engine is analysing… ${done}/${n + 1}"), Gold)
-                Bar(done / (n + 1f))
-            }
-        } else {
+        if (a != null) {
             RowSpaced {
                 Column {
                     Small(t("دقتك", "Your accuracy"))
@@ -268,23 +262,44 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
     }
 
     /** The coach panel: what you played, how good it was, and what should have been played. */
-    val info: @Composable () -> Unit = {
-        Panel {
+    /** Always on screen, right under the board: the move, its rating and the coach's sentence. */
+    val coachCard: @Composable () -> Unit = {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                .background(if (cls != null) classColor(cls).copy(alpha = 0.16f) else Color(0xFF151515))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             if (mi >= 0 && a != null && cls != null) {
                 val no = game.positions[mi].fullmoveNumber()
                 val dots = if (game.moverWhite(mi)) "." else "..."
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(classColor(cls)), contentAlignment = Alignment.Center) {
-                        Text(cls.badge, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).background(classColor(cls)), contentAlignment = Alignment.Center) {
+                        Text(cls.badge, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
-                    Column(Modifier.weight(1f)) {
-                        Text("$no$dots ${game.sans[mi]}${cls.nag}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        Text(cls.label() + "  •  " + if (game.isMine(mi)) t("نقلتك", "your move") else t("نقلة الخصم", "opponent's move"), color = classColor(cls), fontSize = 13.sp)
-                    }
-                    Text(pawns(a.cpWhite[ply] * (if (rec.userWhite) 1 else -1)), color = Muted, fontSize = 14.sp)
+                    Text("$no$dots ${game.sans[mi]}${cls.nag}", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text(cls.label(), color = classColor(cls), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(pawns(a.cpWhite[ply] * (if (rec.userWhite) 1 else -1)), color = Muted, fontSize = 13.sp)
                 }
-                Body(GameAnalysis.coach(a, game, mi, cls))
+                Text(
+                    (if (game.isMine(mi)) "" else t("الخصم: ", "Opponent: ")) + GameAnalysis.coach(a, game, mi, cls),
+                    color = Color(0xFFEEEEEE), fontSize = 15.sp, lineHeight = 21.sp, maxLines = 3,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            } else if (a == null) {
+                if (error.isNotBlank()) Small(error, Bad)
+                else {
+                    Small(t("المحرك بيحلل الماتش… ${done}/${n + 1}", "The engine is analysing… ${done}/${n + 1}"), Gold)
+                    Bar(done / (n + 1f))
+                }
+            } else Text(t("اضغط ▶ أو \"الغلطة الجاية ▶\" عشان تبدأ.", "Press ▶ or \"Next mistake ▶\" to start."), color = Color(0xFFDDDDDD), fontSize = 15.sp)
+        }
+    }
 
+    /** Details under the fixed part: played vs best, why, the best line. */
+    val info: @Composable () -> Unit = {
+        Panel {
+            if (mi >= 0 && a != null && cls != null) {
                 // played vs best, side by side
                 if (bestOfPlayed != null && !playedIsBest && cls != MoveClass.BOOK) {
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -313,8 +328,8 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
                         Modifier.fillMaxWidth(),
                     ) { showBest = !showBest }
                 }
-            } else if (a == null) Small(t("استنى التحليل يخلص…", "Waiting for the analysis…"))
-            else Small(t("اضغط ▶ أو \"الغلطة الجاية ▶\" عشان تبدأ.", "Press ▶ or \"Next mistake ▶\" to start."))
+                else Small(t("مفيش نقلة أحسن بفرق يُذكر هنا.", "No clearly better move here."), Good)
+            }
 
             if (a != null && ply < n) {
                 androidx.compose.material3.FilterChip(
@@ -435,43 +450,42 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
         val W = maxWidth
         val H = maxHeight
         val landscape = W > H
-        val pinned: @Composable () -> Unit = {
-            Column(Modifier.fillMaxWidth().background(Color(0xFF0A0A0A)).padding(horizontal = 12.dp, vertical = 8.dp)) { controls() }
-        }
         if (landscape) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(Modifier.fillMaxSize().padding(start = 12.dp, top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     // board stays put on the left, as big as the height allows
-                    val boardSize = minOf(H - 34.dp, W * 0.58f)
+                    val boardSize = minOf(H - 34.dp, W * 0.56f)
                     Column(Modifier.width(boardSize), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         evalBar()
                         board(Modifier.size(boardSize - 18.dp))
                     }
                     val dir = if (Store.lang == "en") LayoutDirection.Ltr else LayoutDirection.Rtl
                     CompositionLocalProvider(LocalLayoutDirection provides dir) {
-                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                        Column(Modifier.weight(1f).fillMaxHeight().padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            header()
+                            coachCard() // always visible
                             Column(
-                                Modifier.weight(1f).verticalScroll(scroll).padding(end = 12.dp),
+                                Modifier.weight(1f).verticalScroll(scroll),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) { header(); summary(); info(); graph(); table(); movesList(); export() }
-                            pinned()
+                            ) { summary(); info(); graph(); table(); movesList(); export() }
+                            controls()
                         }
                     }
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                header()
+                evalBar()
+                // the board takes what's left after the coach card and the buttons, which never scroll away
+                val boardSize = minOf(W - 24.dp, H - 430.dp).coerceAtLeast(240.dp)
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { board(Modifier.size(boardSize)) }
+                coachCard()
                 Column(
-                    Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 12.dp, vertical = 8.dp),
+                    Modifier.weight(1f).verticalScroll(scroll),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    header(); summary(); evalBar()
-                    // big board, but the explanation under it still shows on a tablet without scrolling
-                    val boardSize = minOf(W - 24.dp, H * 0.62f)
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { board(Modifier.size(boardSize)) }
-                    info(); graph(); table(); movesList(); export()
-                }
-                pinned()
+                ) { summary(); info(); graph(); table(); movesList(); export() }
+                controls()
             }
         }
     }
