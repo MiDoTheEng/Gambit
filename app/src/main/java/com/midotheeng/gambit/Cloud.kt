@@ -2,8 +2,8 @@ package com.midotheeng.gambit
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * Keeps progress the same on every device through one private GitHub Gist.
@@ -20,58 +20,39 @@ import java.net.URL
 object Cloud {
     private const val FILE = "gambit-progress.json"
     private const val API = "https://api.github.com"
+    private val http = okhttp3.OkHttpClient.Builder()
+        .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+        .build()
+    private val JSON = "application/json".toMediaType()
 
+    private class GitHubError(msg: String) : RuntimeException(msg)
+
+    /** One GitHub API call (PATCH works properly through OkHttp). Errors carry GitHub's own reason. */
     private fun call(method: String, path: String, body: String? = null): String {
-        val c = URL(API + path).openConnection() as HttpURLConnection
-        c.requestMethod = if (method == "PATCH") "POST" else method
-        if (method == "PATCH") c.setRequestProperty("X-HTTP-Method-Override", "PATCH") // fallback route only
-        c.connectTimeout = 15000
-        c.readTimeout = 30000
-        c.setRequestProperty("Authorization", "Bearer ${Store.ghToken}")
-        c.setRequestProperty("Accept", "application/vnd.github+json")
-        c.setRequestProperty("User-Agent", "Gambit")
-        if (body != null) {
-            c.doOutput = true
-            c.setRequestProperty("Content-Type", "application/json")
-            c.outputStream.use { it.write(body.toByteArray()) }
-        }
-        try {
-            val code = c.responseCode
-            if (code == 401) throw RuntimeException(t("التوكن غلط أو انتهى", "token is wrong or expired"))
-            if (code !in 200..299) throw RuntimeException("GitHub HTTP $code")
-            return c.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            c.disconnect()
-        }
-    }
-
-    /** Android's HttpURLConnection refuses "PATCH", which GitHub needs to update a gist; set it directly. */
-    private fun patch(path: String, body: String): String =
-        runCatching { realPatch(path, body) }.getOrElse { call("PATCH", path, body) }
-
-    private fun realPatch(path: String, body: String): String {
-        val c = URL(API + path).openConnection() as HttpURLConnection
-        runCatching { c.requestMethod = "PATCH" }.onFailure {
-            // HttpURLConnection rejects PATCH on some versions; force it
-            val f = HttpURLConnection::class.java.getDeclaredField("method")
-            f.isAccessible = true
-            f.set(c, "PATCH")
-        }
-        c.connectTimeout = 15000
-        c.readTimeout = 30000
-        c.setRequestProperty("Authorization", "Bearer ${Store.ghToken}")
-        c.setRequestProperty("Accept", "application/vnd.github+json")
-        c.setRequestProperty("User-Agent", "Gambit")
-        c.setRequestProperty("Content-Type", "application/json")
-        c.doOutput = true
-        c.outputStream.use { it.write(body.toByteArray()) }
-        try {
-            val code = c.responseCode
-            if (code == 401) throw RuntimeException(t("التوكن غلط أو انتهى", "token is wrong or expired"))
-            if (code !in 200..299) throw RuntimeException("GitHub HTTP $code")
-            return c.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            c.disconnect()
+        val req = okhttp3.Request.Builder()
+            .url(API + path)
+            .header("Authorization", "Bearer ${Store.ghToken}")
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28")
+            .header("User-Agent", "Gambit")
+            .method(method, body?.toRequestBody(JSON))
+            .build()
+        http.newCall(req).execute().use { r ->
+            val text = r.body?.string() ?: ""
+            if (r.isSuccessful) return text
+            val reason = runCatching { JSONObject(text).optString("message") }.getOrNull().orEmpty()
+            val scopes = r.header("X-OAuth-Scopes")
+            throw GitHubError(
+                when {
+                    r.code == 401 -> t("التوكن غلط أو انتهى. اعمل توكن جديد.", "The token is wrong or expired. Create a new one.")
+                    scopes != null && !scopes.split(",").map { it.trim() }.contains("gist") ->
+                        t("التوكن ده مالوش صلاحية gist. اعمل توكن جديد وعلّم على gist.", "This token has no gist permission. Create a new one with gist ticked.")
+                    r.code == 404 && path.startsWith("/gists") && method != "GET" ->
+                        t("GitHub رفض: اتأكد إن التوكن Classic وعليه علامة gist.", "GitHub refused: make sure it's a classic token with gist ticked.")
+                    else -> "GitHub ${r.code} $reason"
+                }
+            )
         }
     }
 
@@ -79,31 +60,31 @@ object Cloud {
         .put("description", "Gambit chess training progress (synced between devices)")
         .put("files", JSONObject().put(FILE, JSONObject().put("content", content)))
 
-    /** Finds the gist, creating it the first time. */
-    private fun findGist(): String? {
-        if (Store.gistId.isNotBlank()) return Store.gistId
+    /**
+     * Every Gambit gist on the account, oldest first. Both devices always pick the oldest one,
+     * so they can never end up writing to two different gists.
+     */
+    private fun allGists(): List<String> {
+        val found = mutableListOf<Pair<String, String>>() // created_at to id
         var page = 1
-        while (page <= 5) {
+        while (page <= 10) {
             val arr = JSONArray(call("GET", "/gists?per_page=100&page=$page"))
             for (i in 0 until arr.length()) {
                 val g = arr.getJSONObject(i)
-                if (g.optJSONObject("files")?.has(FILE) == true) {
-                    Store.gistId = g.getString("id"); return Store.gistId
-                }
+                if (g.optJSONObject("files")?.has(FILE) == true) found += g.optString("created_at") to g.getString("id")
             }
             if (arr.length() < 100) break
             page++
         }
-        return null
+        return found.sortedBy { it.first }.map { it.second }
     }
 
     private fun download(id: String): JSONObject? {
         val g = JSONObject(call("GET", "/gists/$id"))
         val f = g.optJSONObject("files")?.optJSONObject(FILE) ?: return null
         val text = if (f.optBoolean("truncated")) {
-            val c = URL(f.getString("raw_url")).openConnection() as HttpURLConnection
-            c.setRequestProperty("Authorization", "Bearer ${Store.ghToken}")
-            try { c.inputStream.bufferedReader().use { it.readText() } } finally { c.disconnect() }
+            val req = okhttp3.Request.Builder().url(f.getString("raw_url")).header("Authorization", "Bearer ${Store.ghToken}").build()
+            http.newCall(req).execute().use { it.body?.string() ?: "" }
         } else f.optString("content")
         return if (text.isBlank()) null else JSONObject(text)
     }
@@ -115,27 +96,35 @@ object Cloud {
         if (Store.ghToken.isBlank() || running) return false
         running = true
         return try {
-            var id = findGist()
-            // a failed download must stop here: uploading without merging would drop the other device's changes
-            val remote = id?.let { download(it) }
-            if (remote != null) merge(remote)
+            val gists = allGists()
+            // merge every copy that exists (normally just one); a failed download stops the sync,
+            // because uploading without merging would drop the other device's changes
+            gists.forEach { id -> download(id)?.let { merge(it) } }
             Store.dirty = false // anything changed from here on goes up next time
             val doc = snapshot().toString()
-            if (id == null) {
+            val main = gists.firstOrNull()
+            if (main == null) {
                 val created = JSONObject(call("POST", "/gists", gistBody(doc).put("public", false).toString()))
-                id = created.getString("id")
-                Store.gistId = id
+                Store.gistId = created.getString("id")
             } else {
-                patch("/gists/$id", gistBody(doc).toString())
+                call("PATCH", "/gists/$main", gistBody(doc).toString())
+                Store.gistId = main
+                // extra copies left by an earlier version: already merged above, remove them
+                gists.drop(1).forEach { runCatching { call("DELETE", "/gists/$it") } }
             }
             Store.save(changed = false)
+            val others = Store.remoteDays.keys.size
             Store.cloudStatus = t("اتزامن ✓ ", "Synced ✓ ") +
-                java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.US).format(java.util.Date())
+                java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.US).format(java.util.Date()) +
+                (if (others > 0) t(" • مع ${others} جهاز تاني", " • with $others other device(s)") else t(" • لسه مفيش جهاز تاني", " • no other device yet"))
             true
         } catch (e: Exception) {
             Store.dirty = true
-            Store.cloudStatus = t("المزامنة وقفت: ", "Sync failed: ") + (e.message ?: "")
-            if (e.message?.contains("404") == true) Store.gistId = ""
+            Store.cloudStatus = t("المزامنة وقفت: ", "Sync failed: ") + when (e) {
+                is GitHubError -> e.message
+                is java.net.UnknownHostException, is java.net.SocketTimeoutException -> t("مفيش نت", "no internet")
+                else -> e.message ?: e.javaClass.simpleName
+            }
             false
         } finally {
             running = false
