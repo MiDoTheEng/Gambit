@@ -92,14 +92,35 @@ object Cloud {
     @Volatile private var running = false
 
     /** Download → merge → upload. Safe to call from any background thread. */
-    fun sync(): Boolean {
+    fun sync(full: Boolean = true): Boolean {
         if (Store.ghToken.isBlank() || running) return false
         running = true
+        syncing = true
+        Store.bump()
         return try {
-            val gists = allGists()
+            // quick checks use the known gist; opening the app does the full search (also catches duplicates)
+            var gists = if (!full && Store.gistId.isNotBlank()) listOf(Store.gistId) else allGists()
+            val wasDirty = Store.dirty
+            var hasMe = false
             // merge every copy that exists (normally just one); a failed download stops the sync,
             // because uploading without merging would drop the other device's changes
-            gists.forEach { id -> download(id)?.let { merge(it) } }
+            for (id in gists) {
+                val doc = runCatching { download(id) }.getOrElse { e ->
+                    if (!full && e.message?.contains("404") == true) { gists = allGists(); null } else throw e
+                } ?: continue
+                if (doc.optJSONObject("devices")?.has(Store.deviceId) == true) hasMe = true
+                merge(doc)
+            }
+            if (!full && gists.isNotEmpty() && gists.first() != Store.gistId) gists.forEach { id -> download(id)?.let { merge(it) } }
+            // nothing new from this device and the cloud already has it: no upload needed
+            if (!wasDirty && hasMe && gists.size == 1) {
+                Store.save(changed = false)
+                val others = Store.remoteDays.keys.size
+                Store.cloudStatus = t("اتزامن ✓ ", "Synced ✓ ") +
+                    java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.US).format(java.util.Date()) +
+                    (if (others > 0) t(" • مع ${others} جهاز تاني", " • with $others other device(s)") else t(" • لسه مفيش جهاز تاني", " • no other device yet"))
+                return true
+            }
             Store.dirty = false // anything changed from here on goes up next time
             val doc = snapshot().toString()
             val main = gists.firstOrNull()
@@ -128,13 +149,55 @@ object Cloud {
             false
         } finally {
             running = false
+            syncing = false
+            Store.bump()
         }
     }
 
-    fun syncInBackground(onlyIfDirty: Boolean = false) {
+    // ---------- live sync while the app is open ----------
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    @Volatile var foreground = false
+    @Volatile var syncing = false
+        private set
+    private const val PUSH_DELAY_MS = 4_000L   // send a change a few seconds after you make it
+    private const val PULL_EVERY_MS = 45_000L  // and look for the other device's changes while open
+
+    private val pushRunnable = Runnable { syncInBackground(onlyIfDirty = true, full = false) }
+    private val pullRunnable = object : Runnable {
+        override fun run() {
+            if (!foreground) return
+            syncInBackground(full = false)
+            main.postDelayed(this, PULL_EVERY_MS)
+        }
+    }
+
+    /** Called on every local save: batch changes for a few seconds, then upload. */
+    fun changedLocally() {
+        if (Store.ghToken.isBlank() || !foreground) return
+        main.removeCallbacks(pushRunnable)
+        main.postDelayed(pushRunnable, PUSH_DELAY_MS)
+    }
+
+    /** App on screen: get the latest right away, then check now and then. */
+    fun appOpened() {
+        foreground = true
+        main.removeCallbacks(pullRunnable)
+        syncInBackground()
+        main.postDelayed(pullRunnable, PULL_EVERY_MS)
+    }
+
+    /** App left: stop checking and send anything not yet sent. */
+    fun appClosed() {
+        foreground = false
+        main.removeCallbacks(pullRunnable)
+        main.removeCallbacks(pushRunnable)
+        syncInBackground(onlyIfDirty = true, full = false)
+    }
+
+    fun syncInBackground(onlyIfDirty: Boolean = false, full: Boolean = true) {
         if (Store.ghToken.isBlank()) return
         if (onlyIfDirty && !Store.dirty) return
-        Thread { sync() }.start()
+        Thread { sync(full) }.start()
     }
 
     // ---------------- document ----------------

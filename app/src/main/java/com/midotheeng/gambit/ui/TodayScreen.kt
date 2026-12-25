@@ -125,7 +125,8 @@ fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () ->
                 Small(t("لسه مش متوصل على الجهاز ده. افتح الإعدادات وحط توكن GitHub على كل جهاز مرة واحدة.", "Not connected on this device yet. Open Settings and add a GitHub token once on each device."))
                 GhostButton(t("وصّل الجهاز ده", "Connect this device"), Modifier.fillMaxWidth()) { settings = true }
             } else {
-                Small(Store.cloudStatus.ifBlank { t("متوصل، ولسه متزامنش.", "Connected, not synced yet.") })
+                if (com.midotheeng.gambit.Cloud.syncing) Small(t("بيجيب آخر تقدّم من جهازك التاني…", "Getting the latest from your other device…"), Gold)
+                else Small(Store.cloudStatus.ifBlank { t("متوصل، ولسه متزامنش.", "Connected, not synced yet.") })
                 GhostButton(t("زامن التقدّم دلوقتي", "Sync progress now"), Modifier.fillMaxWidth()) {
                     Store.cloudStatus = t("بزامن…", "Syncing…")
                     com.midotheeng.gambit.Cloud.syncInBackground()

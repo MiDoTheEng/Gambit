@@ -70,8 +70,9 @@ private val showToday = mutableIntStateOf(0)
 
 class MainActivity : ComponentActivity() {
     // progress sync between devices: pull when opened, push when leaving with changes
-    override fun onStart() { super.onStart(); Store.init(this); Store.bump(); Cloud.syncInBackground() }
-    override fun onStop() { super.onStop(); Cloud.syncInBackground(onlyIfDirty = true) }
+    // live while open: changes go up a few seconds after you make them, the other device's come in on open and every ~45 s
+    override fun onStart() { super.onStart(); Store.init(this); Store.bump(); Cloud.appOpened() }
+    override fun onStop() { super.onStop(); Cloud.appClosed() }
 
     // tapping a reminder brings you to today's plan
     override fun onNewIntent(intent: Intent) {

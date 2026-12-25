@@ -279,7 +279,7 @@ object Store {
         o.put("notes", JSONArray().apply { notes.forEach { put(it.toJson()) } })
         o.put("remote", Cloud.writeRemoteDevices())
         file("stats.json").writeText(o.toString())
-        if (changed) dirty = true
+        if (changed) { dirty = true; Cloud.changedLocally() }
         bump()
     }
 
