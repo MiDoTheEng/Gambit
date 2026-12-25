@@ -32,14 +32,12 @@ import androidx.compose.ui.unit.sp
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.midotheeng.gambit.Coach
-import com.midotheeng.gambit.CoachAction
 import com.midotheeng.gambit.Course
 import com.midotheeng.gambit.Gold
 import com.midotheeng.gambit.Good
 import com.midotheeng.gambit.Muted
 import com.midotheeng.gambit.Store
 import com.midotheeng.gambit.SyncWorker
-import com.midotheeng.gambit.open
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -57,7 +55,6 @@ fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () ->
     val log = Store.total()
     val target = Store.dailyTarget
     val due = Store.dueMistakes().size
-    val played = Store.playedToday()
     val streak = Store.streak()
     val lesson = Course.current()
 
@@ -78,31 +75,19 @@ fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () ->
 
         Small(t("أطول سلسلة: ${Store.bestStreak} يوم • اليوم بيتحسب لما تخلّص التكتيك وكل المراجعات", "Best streak: ${Store.bestStreak} days • a day counts when tactics and all reviews are done"))
 
+        PlanPanel(goTactics, openLine)
+
         // the teacher
-        val advice = Coach.today()
-        Panel {
+        val advice = Coach.notes()
+        if (advice.isNotEmpty()) Panel {
             Small(t("المعلم يقولك", "Your coach says"), Gold)
-            H2(advice.title)
-            Body(advice.body)
-            advice.notes.forEach { Small("• $it") }
-            advice.action?.let { a ->
-                GoldButton(a.label, Modifier.fillMaxWidth()) {
-                    when (a) {
-                        is CoachAction.NewLine -> openLine(a.id, false)
-                        is CoachAction.Drill -> openLine(a.id, true)
-                        is CoachAction.Tactics -> goTactics(a.theme)
-                        is CoachAction.Review -> goReview()
-                        is CoachAction.Link -> ctx.open(a.url)
-                        is CoachAction.Play -> ctx.open("https://lichess.org/")
-                    }
-                }
-            }
+            advice.forEach { Body("• $it") }
         }
 
-        // 1. tactics
+        // tactics
         Panel {
             RowSpaced {
-                H2(t("١. تكتيك اليوم", "1. Today's tactics"))
+                H2(t("ألغاز النهارده", "Today's puzzles"))
                 Text("${log.tacticsSolved}/$target", color = if (log.tacticsSolved >= target) Good else Gold)
             }
             Bar(log.tacticsSolved / target.toFloat(), if (log.tacticsSolved >= target) Good else Gold)
@@ -111,10 +96,10 @@ fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () ->
             GoldButton(t("ابدأ الألغاز", "Start puzzles"), Modifier.fillMaxWidth()) { goTactics(lesson?.theme ?: "mix") }
         }
 
-        // 2. own mistakes
+        // own mistakes
         Panel {
             RowSpaced {
-                H2(t("٢. راجع أخطاءك", "2. Review your mistakes"))
+                H2(t("راجع أخطاءك", "Review your mistakes"))
                 Text(if (due == 0) "✓" else "$due", color = if (due == 0) Good else Gold)
             }
             Small(
@@ -125,19 +110,6 @@ fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () ->
                 }
             )
             if (due > 0) GoldButton(t("راجع دلوقتي", "Review now"), Modifier.fillMaxWidth(), onClick = goReview)
-        }
-
-        // 3. one slow game
-        Panel {
-            RowSpaced {
-                H2(t("٣. ماتش ١٥+١٠", "3. One 15+10 game"))
-                Text(if (played) "✓" else "⭐", color = if (played) Good else Muted)
-            }
-            Small(t("ماتش واحد بطيء أحسن من عشرة بلِتز. بعده حلّله بنفسك الأول، وبعدين زامن عشان المحرك يلقط غلطاتك.", "One slow game beats ten blitz games. Analyse it yourself first, then sync so the engine catches your mistakes."))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GhostButton("Lichess", Modifier.weight(1f)) { ctx.open("https://lichess.org/") }
-                GhostButton("Chess.com", Modifier.weight(1f)) { ctx.open("https://www.chess.com/play/online") }
-            }
         }
 
         // the thinking routine

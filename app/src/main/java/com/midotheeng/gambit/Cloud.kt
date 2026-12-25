@@ -197,6 +197,8 @@ object Cloud {
             .put("lines", JSONObject().apply {
                 Store.lineState.forEach { (k, v) -> put(k, JSONArray(listOf(v[0], v[1], v.getOrElse(2) { 0L }))) }
             })
+            .put("plan", JSONObject(Store.planLog as Map<*, *>))
+            .put("notes", JSONArray().apply { Store.notes.forEach { put(it.toJson()) } })
             .put("bestStreak", Store.bestStreak)
     }
 
@@ -251,6 +253,23 @@ object Cloud {
                 val mine = Store.lineState[k]
                 if (mine == null || theirs[2] > mine.getOrElse(2) { 0L }) Store.lineState[k] = theirs
             }
+        }
+
+        r.optJSONObject("plan")?.let { p ->
+            p.keys().forEach { k ->
+                val theirs = p.getLong(k)
+                if (kotlin.math.abs(theirs) > kotlin.math.abs(Store.planLog[k] ?: 0L)) Store.planLog[k] = theirs
+            }
+        }
+
+        r.optJSONArray("notes")?.let { a ->
+            val local = Store.notes.associateBy { it.id }.toMutableMap()
+            for (i in 0 until a.length()) {
+                val n = runCatching { GameNote.from(a.getJSONObject(i)) }.getOrNull() ?: continue
+                val mine = local[n.id]
+                if (mine == null || n.updated > mine.updated) local[n.id] = n
+            }
+            Store.notes.clear(); Store.notes += local.values.sortedBy { it.updated }
         }
 
         val best = r.optInt("bestStreak")

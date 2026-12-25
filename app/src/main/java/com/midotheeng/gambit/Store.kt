@@ -121,6 +121,8 @@ object Store {
     val ratings = mutableListOf<RatingPoint>()
     val doneLessons = mutableSetOf<String>()
     val lineState = mutableMapOf<String, LongArray>() // opening line -> [box, due day, updated ms]
+    val planLog = mutableMapOf<String, Long>() // "epochDay:part" -> time ticked (negative = unticked)
+    val notes = mutableListOf<GameNote>()
     // progress made on the user's other devices (from cloud sync), added on top of this device's own
     val remoteDays = mutableMapOf<String, Map<Long, DayLog>>()
     val remoteThemes = mutableMapOf<String, Map<String, IntArray>>()
@@ -178,6 +180,20 @@ object Store {
     var syncMessage: String
         get() = prefs.getString("syncMsg", "") ?: ""
         set(v) { prefs.edit().putString("syncMsg", v).apply(); bump() }
+    var reminderOn: Boolean
+        get() = prefs.getBoolean("reminderOn", true)
+        set(v) { prefs.edit().putBoolean("reminderOn", v).apply(); bump() }
+    /** Minutes after midnight. */
+    var reminderMin: Int
+        get() = prefs.getInt("reminderMin", 20 * 60)
+        set(v) { prefs.edit().putInt("reminderMin", v).apply(); bump() }
+    val timerKey: String get() = prefs.getString("timerKey", "") ?: ""
+    val timerEnd: Long get() = prefs.getLong("timerEnd", 0)
+    val timerLeft: Long get() = prefs.getLong("timerLeft", 0)
+    fun setTimer(key: String, end: Long, left: Long) {
+        prefs.edit().putString("timerKey", key).putLong("timerEnd", end).putLong("timerLeft", left).commit()
+        bump()
+    }
     var bestStreak: Int
         get() = prefs.getInt("bestStreak", 0)
         set(v) { prefs.edit().putInt("bestStreak", v).apply() }
@@ -226,6 +242,8 @@ object Store {
             o.optJSONObject("lines")?.let { l ->
                 l.keys().forEach { k -> val v = l.getJSONArray(k); lineState[k] = longArrayOf(v.getLong(0), v.getLong(1), v.optLong(2)) }
             }
+            o.optJSONObject("plan")?.let { p -> p.keys().forEach { planLog[it] = p.getLong(it) } }
+            o.optJSONArray("notes")?.let { a -> for (i in 0 until a.length()) notes += GameNote.from(a.getJSONObject(i)) }
             o.optJSONObject("remote")?.let { Cloud.readDevices(it, mine = null) }
         }
     }
@@ -252,6 +270,8 @@ object Store {
         val ln = JSONObject()
         lineState.forEach { (k, v) -> ln.put(k, JSONArray(listOf(v[0], v[1], v.getOrElse(2) { 0L }))) }
         o.put("lines", ln)
+        o.put("plan", JSONObject(planLog as Map<*, *>))
+        o.put("notes", JSONArray().apply { notes.forEach { put(it.toJson()) } })
         o.put("remote", Cloud.writeRemoteDevices())
         file("stats.json").writeText(o.toString())
         dirty = true
@@ -294,8 +314,6 @@ object Store {
     @Synchronized
     fun dueMistakes(): List<Mistake> =
         mistakes.filter { it.due <= today() }.sortedWith(compareBy({ it.due }, { -it.cpBefore + it.cpAfter }))
-
-    fun playedToday(): Boolean = games.any { it.date == today() }
 
     /** A day counts when the tactics target is met and no mistake reviews are left over. */
     fun dayComplete(d: Long): Boolean {

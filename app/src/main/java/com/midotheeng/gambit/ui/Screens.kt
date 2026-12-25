@@ -53,6 +53,7 @@ import com.midotheeng.gambit.Good
 import com.midotheeng.gambit.Lesson
 import com.midotheeng.gambit.Muted
 import com.midotheeng.gambit.Openings
+import com.midotheeng.gambit.Reminders
 import com.midotheeng.gambit.Store
 import com.midotheeng.gambit.SyncWorker
 import com.midotheeng.gambit.open
@@ -70,6 +71,8 @@ fun CourseScreen(modifier: Modifier, goTactics: (String) -> Unit, openLine: (Str
     ) {
         H1(t("المنهج", "Course"))
         Small(t("أربع مراحل بالترتيب. درس التكتيك بيخلص لما تحل ${Course.stages[0].lessons[1].target} لغز صح من نوعه. الدروس التانية بتفتح مصدر مجاني وانت اللي بتعلّم عليها.", "Four stages, in order. A tactics lesson is done after ${Course.stages[0].lessons[1].target} correct puzzles of its theme. Other lessons open a free resource and you tick them yourself."))
+        WeekPanel()
+        SourcesPanel()
         OpeningsPanel(openLine)
         Course.stages.forEach { stage ->
             Panel {
@@ -81,11 +84,6 @@ fun CourseScreen(modifier: Modifier, goTactics: (String) -> Unit, openLine: (Str
                 Small(stage.goal)
                 stage.lessons.forEach { l -> LessonRow(l, l == current, goTactics) { ctx.open(it) } }
             }
-        }
-        Panel {
-            H2(t("مصادر للمتابعة", "Resources to follow"), Gold)
-            Body(t("• John Bartholomew: سلسلة Chess Fundamentals و Climbing the Rating Ladder\n• Hanging Pawns: الافتتاحيات والخطط بشكل منظّم\n• GothamChess: للمتعة\n• كتاب Logical Chess Move by Move: بيشرح كل نقلة ليه اتلعبت\n• منهج Steps Method: كتب تمارين بالمستويات", "• John Bartholomew: Chess Fundamentals and Climbing the Rating Ladder\n• Hanging Pawns: openings and plans, well organised\n• GothamChess: for fun\n• Logical Chess Move by Move: explains why every move is played\n• The Steps Method: workbooks by level"))
-            Small(t("الافتتاحيات: افتتاحية واحدة بالأبيض ورد واحد على e4 وواحد على d4. افهم الفكرة ومتحفظش.", "Openings: one opening with White, one reply to e4 and one to d4. Understand the ideas, don't memorise blindly."))
         }
     }
 }
@@ -228,6 +226,8 @@ fun ProgressScreen(modifier: Modifier, openGame: (String, Int) -> Unit) {
             }
         }
 
+        NotesPanel()
+
         Panel {
             H2(t("ماتشاتي: دوس على أي ماتش تحلّله", "My games: tap one to review it"), Gold)
             if (Store.games.isEmpty()) Small(t("لسه مفيش ماتشات متزامنة.", "No synced games yet."))
@@ -293,6 +293,8 @@ fun SettingsDialog(onClose: () -> Unit) {
     var target by remember { mutableStateOf(Store.dailyTarget.toString()) }
     var strength by remember { mutableStateOf(Store.analysisMs) }
     var lang by remember { mutableStateOf(Store.lang) }
+    var remind by remember { mutableStateOf(Store.reminderOn) }
+    var remindAt by remember { mutableStateOf(Store.reminderMin) }
 
     AlertDialog(
         onDismissRequest = onClose,
@@ -305,6 +307,15 @@ fun SettingsDialog(onClose: () -> Unit) {
                         FilterChip(lang == k, { lang = k }, { Text(n) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White))
                     }
+                }
+                RowSpaced {
+                    Column(Modifier.weight(1f)) {
+                        Text(t("تنبيه المذاكرة كل يوم", "Daily study reminder"))
+                        TextButton({
+                            android.app.TimePickerDialog(ctx, { _, h, m -> remindAt = h * 60 + m }, remindAt / 60, remindAt % 60, true).show()
+                        }, enabled = remind) { Text(t("الساعة ${clock(remindAt)} • غيّر", "At ${clock(remindAt)} • change"), color = if (remind) Gold else Muted) }
+                    }
+                    Switch(remind, { remind = it }, colors = SwitchDefaults.colors(checkedTrackColor = Gold, checkedThumbColor = Color.White))
                 }
                 OutlinedTextField(li, { li = it }, label = { Text(t("اسمك على Lichess", "Lichess username")) }, singleLine = true)
                 OutlinedTextField(cc, { cc = it }, label = { Text(t("اسمك على Chess.com", "Chess.com username")) }, singleLine = true)
@@ -365,6 +376,9 @@ fun SettingsDialog(onClose: () -> Unit) {
                 Store.autoSync = auto
                 Store.lang = lang
                 if (token != Store.ghToken) { Store.ghToken = token; Store.gistId = ""; Cloud.syncInBackground() }
+                Store.reminderOn = remind
+                Store.reminderMin = remindAt
+                Reminders.schedule(ctx)
                 SyncWorker.schedule(ctx)
                 onClose()
             }) { Text(t("حفظ", "Save"), color = Gold) }

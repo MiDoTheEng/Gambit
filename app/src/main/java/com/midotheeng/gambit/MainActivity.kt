@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,15 +61,31 @@ private val scheme = darkColorScheme(
     onSurface = Color(0xFFEDEDED),
 )
 
+private val showToday = mutableIntStateOf(0)
+
 class MainActivity : ComponentActivity() {
     // progress sync between devices: pull when opened, push when leaving with changes
     override fun onStart() { super.onStart(); Store.init(this); Cloud.syncInBackground() }
     override fun onStop() { super.onStop(); Cloud.syncInBackground(onlyIfDirty = true) }
 
+    // tapping a reminder brings you to today's plan
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra("today", false)) showToday.intValue++
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        Store.bump()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Store.init(this)
         SyncWorker.schedule(this)
+        Reminders.schedule(this)
+        if (savedInstanceState == null && android.os.Build.VERSION.SDK_INT >= 33 && Store.reminderOn && !Reminders.allowed(this))
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
         // have the first puzzles of today's lesson ready before you open Tactics
         Thread { Puzzles.prefetch(Course.current()?.theme ?: "mix", Store.difficulty) }.start()
         enableEdgeToEdge()
@@ -116,6 +133,11 @@ fun App() {
     var gamePly by rememberSaveable { mutableIntStateOf(0) }
     val openGame: (String, Int) -> Unit = { id, ply -> game = id; gamePly = ply }
     BackHandler(enabled = line != null || game != null) { if (game != null) game = null else line = null }
+    var shown by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(showToday.intValue) {
+        if (showToday.intValue > shown) { game = null; line = null; tab = 0 }
+        shown = showToday.intValue
+    }
     // every screen keeps its scroll position when you leave it and come back
     val saved = rememberSaveableStateHolder()
     Store.rev.intValue // recompose on any data change
