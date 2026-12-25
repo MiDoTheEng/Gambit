@@ -65,7 +65,7 @@ private val showToday = mutableIntStateOf(0)
 
 class MainActivity : ComponentActivity() {
     // progress sync between devices: pull when opened, push when leaving with changes
-    override fun onStart() { super.onStart(); Store.init(this); Cloud.syncInBackground() }
+    override fun onStart() { super.onStart(); Store.init(this); Store.bump(); Cloud.syncInBackground() }
     override fun onStop() { super.onStop(); Cloud.syncInBackground(onlyIfDirty = true) }
 
     // tapping a reminder brings you to today's plan
@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra("today", false)) showToday.intValue++
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         Store.bump()
     }
