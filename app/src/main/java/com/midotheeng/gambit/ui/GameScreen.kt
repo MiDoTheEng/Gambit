@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -474,18 +476,27 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                header()
-                evalBar()
-                // the board takes what's left after the coach card and the buttons, which never scroll away
-                val boardSize = minOf(W - 24.dp, H - 430.dp).coerceAtLeast(240.dp)
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { board(Modifier.size(boardSize)) }
-                coachCard()
-                Column(
-                    Modifier.weight(1f).verticalScroll(scroll),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) { summary(); info(); graph(); table(); movesList(); export() }
-                controls()
+            // One scroll for the whole page, so it's never squeezed into a small strip.
+            // The coach card sticks to the top once you scroll past it, and the buttons never move.
+            var coachBottom by remember { mutableIntStateOf(Int.MAX_VALUE) }
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        header()
+                        evalBar()
+                        val boardSize = minOf(W - 24.dp, H - 350.dp).coerceAtLeast(240.dp)
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { board(Modifier.size(boardSize)) }
+                        Box(Modifier.onGloballyPositioned { coachBottom = (it.positionInParent().y + it.size.height).toInt() }) { coachCard() }
+                        summary(); info(); graph(); table(); movesList(); export()
+                    }
+                    if (scroll.value > coachBottom) {
+                        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Color.Black).padding(horizontal = 12.dp, vertical = 6.dp)) { coachCard() }
+                    }
+                }
+                Box(Modifier.fillMaxWidth().background(Color(0xFF0A0A0A)).padding(horizontal = 12.dp, vertical = 8.dp)) { controls() }
             }
         }
     }
