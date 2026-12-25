@@ -65,6 +65,9 @@ fun ChessBoard(
     bad: Int = -1,
     modifier: Modifier = Modifier.fillMaxWidth(),
     arrows: List<Move> = emptyList(), // engine suggestions, drawn as green arrows
+    colorArrows: List<Pair<Move, Color>> = emptyList(),
+    tints: Map<Int, Color> = emptyMap(),       // square colour overlays (review: the played move in its rating colour)
+    badge: Triple<Int, String, Color>? = null, // square, text, colour: the rating icon on the moved piece
     onMove: (Move) -> Unit,
 ) {
     var selected by remember(pos) { mutableIntStateOf(-1) }
@@ -103,6 +106,7 @@ fun ChessBoard(
                 val row = if (flipped) r else 7 - r
                 val base = if ((f + r) % 2 == 1) Light else Dark
                 val tint = when {
+                    s in tints -> tints.getValue(s)
                     s == good -> GoodSq
                     s == bad -> BadSq
                     s == selected -> Selected
@@ -138,7 +142,8 @@ fun ChessBoard(
                     )
                 }
             }
-            if (arrows.isNotEmpty()) Canvas(Modifier.fillMaxSize()) {
+            val allArrows = arrows.map { it to Color(0xCC15781B) } + colorArrows
+            if (allArrows.isNotEmpty()) Canvas(Modifier.fillMaxSize()) {
                 val c = size.width / 8f
                 fun center(sq: Int): Offset {
                     val f = sq and 7; val r = sq shr 3
@@ -146,7 +151,7 @@ fun ChessBoard(
                     val row = if (flipped) r else 7 - r
                     return Offset(col * c + c / 2, row * c + c / 2)
                 }
-                arrows.forEach { m ->
+                allArrows.forEach { (m, col) ->
                     val a = center(m.from); val b = center(m.to)
                     val dx = b.x - a.x; val dy = b.y - a.y
                     val len = kotlin.math.sqrt(dx * dx + dy * dy)
@@ -154,7 +159,6 @@ fun ChessBoard(
                     val ux = dx / len; val uy = dy / len
                     val head = c * 0.42f
                     val end = Offset(b.x - ux * head * 0.9f, b.y - uy * head * 0.9f)
-                    val col = Color(0xCC15781B)
                     drawLine(col, Offset(a.x + ux * c * 0.2f, a.y + uy * c * 0.2f), end, strokeWidth = c * 0.17f, cap = StrokeCap.Round)
                     val px = -uy; val py = ux
                     val path = Path().apply {
@@ -165,6 +169,21 @@ fun ChessBoard(
                     }
                     drawPath(path, col)
                 }
+            }
+            badge?.let { (sq, text, color) ->
+                val f = sq and 7
+                val r = sq shr 3
+                val col = if (flipped) 7 - f else f
+                val row = if (flipped) r else 7 - r
+                val d = cell * 0.42f
+                Box(
+                    Modifier
+                        .offset(minOf(cell * col + cell - d * 0.75f, cell * 8 - d), maxOf(cell * row - d * 0.25f, 0.dp))
+                        .size(d)
+                        .clip(CircleShape)
+                        .background(color),
+                    contentAlignment = Alignment.Center,
+                ) { Text(text, color = Color.White, fontSize = (d.value * 0.42f).sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1) }
             }
         }
     }

@@ -6,6 +6,8 @@ public final class Eval {
     public final boolean mate;
     public final String best; // UCI
     public final String pv;   // principal variation, UCI moves separated by spaces (may be empty)
+    /** Second-best line when the engine runs with MultiPV 2 (null otherwise). */
+    public Eval alt;
 
     public Eval(int score, boolean mate, String best) { this(score, mate, best, best == null ? "" : best); }
 
@@ -19,7 +21,9 @@ public final class Eval {
     Eval withBest(String b) {
         String line = pv;
         if (b != null && !pv.startsWith(b)) line = b;
-        return new Eval(score, mate, b, b == null ? "" : line);
+        Eval e = new Eval(score, mate, b, b == null ? "" : line);
+        e.alt = alt;
+        return e;
     }
 
     /** Centipawns with mates mapped to a big number (closer mate = bigger). */

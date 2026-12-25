@@ -18,10 +18,46 @@ import java.io.File
 import kotlin.math.abs
 import kotlin.math.exp
 
-enum class MoveClass(val symbol: String) { BEST("✓"), GOOD(""), INACCURACY("?!"), MISTAKE("?"), BLUNDER("??") }
+/**
+ * Move ratings in the style of Chess.com's Game Review.
+ * [badge] is shown on the board and in the move list, [nag] goes into PGN files and GIF captions.
+ */
+enum class MoveClass(val badge: String, val nag: String, val color: Long) {
+    BRILLIANT("!!", "!!", 0xFF1BACA6),
+    GREAT("!", "!", 0xFF5C8BB0),
+    BEST("★", "", 0xFF81B64C),
+    EXCELLENT("👍", "", 0xFF96BC4B),
+    GOOD("✓", "", 0xFF95B776),
+    BOOK("📖", "", 0xFFA88865),
+    INACCURACY("?!", "?!", 0xFFF7C631),
+    MISS("✗", "?", 0xFFFF7769),
+    MISTAKE("?", "?", 0xFFFFA459),
+    BLUNDER("??", "??", 0xFFFA412D);
 
-/** A full engine pass over one game: an evaluation (white's point of view) and best line for every position. */
-class Analysis(val cpWhite: IntArray, val best: Array<String?>, val pv: Array<String>)
+    /** Anything you'd want to look at again. */
+    val bad get() = this == INACCURACY || this == MISS || this == MISTAKE || this == BLUNDER
+    /** Worth a training card. */
+    val serious get() = this == MISS || this == MISTAKE || this == BLUNDER
+
+    fun label(): String = when (this) {
+        BRILLIANT -> t("نقلة رائعة", "Brilliant")
+        GREAT -> t("نقلة عظيمة", "Great move")
+        BEST -> t("أحسن نقلة", "Best move")
+        EXCELLENT -> t("ممتازة", "Excellent")
+        GOOD -> t("كويسة", "Good")
+        BOOK -> t("نظرية", "Book")
+        INACCURACY -> t("مش دقيقة", "Inaccuracy")
+        MISS -> t("فرصة ضايعة", "Miss")
+        MISTAKE -> t("غلطة", "Mistake")
+        BLUNDER -> t("غلطة كبيرة", "Blunder")
+    }
+}
+
+/**
+ * A full engine pass over one game: an evaluation (white's point of view) and best line for every position,
+ * plus the second-best line's evaluation (Int.MIN_VALUE if there was only one move) to spot "only moves".
+ */
+class Analysis(val cpWhite: IntArray, val best: Array<String?>, val pv: Array<String>, val cp2White: IntArray)
 
 /** Everything the review screen needs about one game. */
 class ReviewGame(val rec: GameRec, val start: Position, val moves: List<Move>) {
@@ -52,12 +88,14 @@ object GameAnalysis {
 
     fun cached(ctx: Context, g: ReviewGame): Analysis? = runCatching {
         val o = JSONObject(file(ctx, g.rec.id).readText())
-        val cp = o.getJSONArray("cp"); val b = o.getJSONArray("best"); val pv = o.getJSONArray("pv")
+        if (o.optInt("v") < 2) return null // older analysis without second lines: redo it once
+        val cp = o.getJSONArray("cp"); val b = o.getJSONArray("best"); val pv = o.getJSONArray("pv"); val cp2 = o.getJSONArray("cp2")
         if (cp.length() != g.positions.size) return null
         Analysis(
             IntArray(cp.length()) { cp.getInt(it) },
             Array(b.length()) { b.optString(it).ifBlank { null } },
             Array(pv.length()) { pv.optString(it) },
+            IntArray(cp2.length()) { cp2.getInt(it) },
         )
     }.getOrNull()
 
@@ -67,9 +105,11 @@ object GameAnalysis {
         val cp = IntArray(n)
         val best = arrayOfNulls<String>(n)
         val pv = Array(n) { "" }
+        val cp2 = IntArray(n) { Int.MIN_VALUE }
         val bin = EngineFile.get(ctx) ?: throw RuntimeException(t("المحرك مش موجود على الجهاز ده", "The engine isn't available on this device"))
         Engine(bin, Store.analysisMs).use { e ->
             e.newGame()
+            e.setMultiPv(2)
             for (i in 0 until n) {
                 val p = g.positions[i]
                 val side = if (p.whiteToMove()) 1 else -1
@@ -81,16 +121,17 @@ object GameAnalysis {
                         cp[i] = ev.cp() * side
                         best[i] = ev.best
                         pv[i] = ev.pv
+                        ev.alt?.let { alt -> cp2[i] = alt.cp() * side }
                     }
                 }
                 progress(i + 1, n)
             }
         }
-        val a = Analysis(cp, best, pv)
+        val a = Analysis(cp, best, pv, cp2)
         runCatching {
             file(ctx, g.rec.id).writeText(
-                JSONObject().put("cp", JSONArray(cp.toList())).put("best", JSONArray(best.map { it ?: "" }))
-                    .put("pv", JSONArray(pv.toList())).toString()
+                JSONObject().put("v", 2).put("cp", JSONArray(cp.toList())).put("best", JSONArray(best.map { it ?: "" }))
+                    .put("pv", JSONArray(pv.toList())).put("cp2", JSONArray(cp2.toList())).toString()
             )
         }
         addToDeck(g, a)
@@ -100,18 +141,84 @@ object GameAnalysis {
     private fun moverCp(a: Analysis, g: ReviewGame, idx: Int, ply: Int): Int =
         a.cpWhite[idx] * (if (g.moverWhite(ply)) 1 else -1)
 
+    private fun value(p: Int) = when (abs(p)) { 1 -> 1; 2, 3 -> 3; 4 -> 5; 5 -> 9; else -> 0 }
+
+    /** How much winning chance (scale 0..2) the move at [ply] gave away, from the mover's side. */
+    fun drop(a: Analysis, g: ReviewGame, ply: Int): Double =
+        Eval.winChance(moverCp(a, g, ply, ply)) - Eval.winChance(moverCp(a, g, ply + 1, ply))
+
+    /** Did the move put a piece where it can be taken for less (a real sacrifice)? */
+    private fun isSacrifice(a: Analysis, g: ReviewGame, ply: Int): Boolean {
+        val before = g.positions[ply]
+        val after = g.positions[ply + 1]
+        val m = g.moves[ply]
+        val moved = abs(after.pieceAt(m.to))
+        if (value(moved) < 3) return false
+        val gained = value(before.pieceAt(m.to))
+        val side = if (before.whiteToMove()) 1 else -1
+        if (!after.attacked(m.to, -side)) return false
+        // the cheapest enemy piece that can take it
+        val takers = after.legalMoves().filter { it.to == m.to }.map { value(after.pieceAt(it.from)) }
+        val cheapest = takers.minOrNull() ?: return false
+        val defended = after.attacked(m.to, side).let { def ->
+            // after a capture, can we take back? (simple check on the square)
+            def && cheapest >= value(after.pieceAt(m.to))
+        }
+        val net = value(after.pieceAt(m.to)) - gained - (if (defended) cheapest else 0)
+        return net >= 2
+    }
+
     fun classify(a: Analysis, g: ReviewGame, ply: Int): MoveClass {
         val before = moverCp(a, g, ply, ply)
         val after = moverCp(a, g, ply + 1, ply)
-        if (g.moves[ply].uci() == a.best[ply]) return MoveClass.BEST
+        val played = g.moves[ply].uci()
+        val isBest = played == a.best[ply]
+        val d = drop(a, g, ply)
+        val pos = g.positions[ply]
+
+        // opening theory
+        if (ply < 24 && Openings.isBook(pos, played) && d < 0.05) return MoveClass.BOOK
+        if (ply < 8 && d < 0.03) return MoveClass.BOOK
+
+        if (isBest || d < 0.01) {
+            if (before < 900 && after > -100 && isSacrifice(a, g, ply)) return MoveClass.BRILLIANT
+            val second = a.cp2White.getOrElse(ply) { Int.MIN_VALUE }
+            if (isBest && second != Int.MIN_VALUE && before in -300..700) {
+                val sec = second * (if (g.moverWhite(ply)) 1 else -1)
+                val prev = if (ply > 0) g.moves[ply - 1] else null
+                val recapture = prev != null && prev.to == g.moves[ply].to && g.positions[ply - 1].pieceAt(prev.to) != 0
+                if (!recapture && Eval.winChance(before) - Eval.winChance(sec) >= 0.25) return MoveClass.GREAT
+            }
+            return if (isBest) MoveClass.BEST else MoveClass.EXCELLENT
+        }
         if (before < -700 && after < -700) return MoveClass.GOOD // already lost, nothing to learn
-        if (before > 700 && after > 700 && after > 300) return MoveClass.GOOD // still completely winning
-        val drop = Eval.winChance(before) - Eval.winChance(after)
+        if (before > 700 && after > 500) return MoveClass.GOOD   // still completely winning
+        if (d < 0.03) return MoveClass.EXCELLENT
+        if (d < 0.10) return MoveClass.GOOD
+        // the opponent had just gone wrong and this move didn't punish it
+        val oppErred = ply > 0 && drop(a, g, ply - 1) >= 0.20
+        if (oppErred && after > -100) return MoveClass.MISS
         return when {
-            drop >= 0.30 -> MoveClass.BLUNDER
-            drop >= 0.20 -> MoveClass.MISTAKE
-            drop >= 0.10 -> MoveClass.INACCURACY
-            else -> MoveClass.GOOD
+            d >= 0.30 -> MoveClass.BLUNDER
+            d >= 0.20 -> MoveClass.MISTAKE
+            else -> MoveClass.INACCURACY
+        }
+    }
+
+    /** The coach's one-liner for a move, like Chess.com's review. */
+    fun coach(a: Analysis, g: ReviewGame, ply: Int, c: MoveClass): String {
+        val san = g.sans[ply]
+        val p = g.positions[ply]
+        val best = a.best[ply]?.let { p.parseUci(it) }?.let { p.san(it) } ?: ""
+        return when (c) {
+            MoveClass.BRILLIANT -> t("$san نقلة رائعة!! تضحية بتكسب.", "$san is brilliant!! A sacrifice that works.")
+            MoveClass.GREAT -> t("$san نقلة عظيمة! دي كانت النقلة الوحيدة الكويسة هنا.", "$san is a great move! It was the only good move here.")
+            MoveClass.BEST -> t("$san هي أحسن نقلة.", "$san is the best move.")
+            MoveClass.EXCELLENT -> t("$san ممتازة.", "$san is excellent.") + if (best.isNotBlank() && best != san) t(" المحرك كان مفضّل $best بفرق صغير.", " The engine slightly preferred $best.") else ""
+            MoveClass.GOOD -> t("$san كويسة.", "$san is good.") + if (best.isNotBlank()) t(" الأحسن كان $best.", " Best was $best.") else ""
+            MoveClass.BOOK -> t("$san نقلة نظرية من الافتتاحية.", "$san is a book move.")
+            MoveClass.MISS -> t("$san فرصة ضايعة: الخصم غلط، وكان عندك $best تستغلها.", "$san is a miss: your opponent erred and $best would have punished it.")
+            else -> t("$san ${c.label()}. الأحسن كان $best.", "$san is ${if (c == MoveClass.INACCURACY) "an inaccuracy" else "a " + c.label().lowercase()}. Best was $best.")
         }
     }
 
@@ -178,7 +285,7 @@ object GameAnalysis {
             for (ply in g.moves.indices) {
                 if (!g.isMine(ply)) continue
                 val c = classify(a, g, ply)
-                if (c != MoveClass.MISTAKE && c != MoveClass.BLUNDER) continue
+                if (!c.serious) continue
                 count++
                 val id = "${g.rec.id}:$ply"
                 val best = a.best[ply]?.let { g.positions[ply].parseUci(it) } ?: continue
@@ -229,13 +336,9 @@ object GameAnalysis {
             sb.append(g.sans[ply])
             if (a != null) {
                 val c = classify(a, g, ply)
-                when (c) {
-                    MoveClass.BLUNDER, MoveClass.MISTAKE, MoveClass.INACCURACY -> {
-                        sb.append(c.symbol)
-                        a.best[ply]?.let { p.parseUci(it) }?.let { b -> sb.append(" { ${t("الأحسن", "Best")}: ${p.san(b)} }") }
-                    }
-                    else -> {}
-                }
+                sb.append(c.nag)
+                if (c.bad) a.best[ply]?.let { p.parseUci(it) }?.let { b -> sb.append(" { ${c.label()}. ${t("الأحسن", "Best")}: ${p.san(b)} }") }
+                else if (c == MoveClass.BRILLIANT || c == MoveClass.GREAT) sb.append(" { ${c.label()} }")
             }
             sb.append(' ')
         }
@@ -344,7 +447,7 @@ object GameAnalysis {
             LIGHT, DARK, blend(LIGHT, HL, 0.6f), blend(DARK, HL, 0.6f), blend(LIGHT, RED, 0.6f), blend(DARK, RED, 0.6f),
             blend(LIGHT, GREEN, 0.6f), blend(DARK, GREEN, 0.6f), 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), RED,
             0xFFFF9800.toInt(), 0xFFFFCA28.toInt(), 0xFF66BB6A.toInt(), 0xFFAAAAAA.toInt(), 0xFF0A0A0A.toInt(), 0xFFE53935.toInt(),
-        ))
+        ) + MoveClass.values().map { it.color.toInt() }.toIntArray())
         val gw = com.midotheeng.gambit.chess.GifWriter(java.io.BufferedOutputStream(out), size, size + 2 * strip, pal)
         val cache = mutableMapOf<Int, Bitmap>()
         val px = IntArray(size * (size + 2 * strip))
@@ -363,14 +466,10 @@ object GameAnalysis {
                 val mi = k - 1
                 val no = g.positions[mi].fullmoveNumber()
                 val dots = if (g.moverWhite(mi)) "." else "..."
-                val sym = c?.symbol?.takeIf { it != "✓" } ?: ""
-                caption = "$no$dots ${g.sans[mi]}$sym"
-                when (c) {
-                    MoveClass.BLUNDER -> { color = RED; bad = last!!.to }
-                    MoveClass.MISTAKE -> { color = 0xFFFF9800.toInt(); bad = last!!.to }
-                    MoveClass.INACCURACY -> color = 0xFFFFCA28.toInt()
-                    MoveClass.BEST -> color = 0xFF66BB6A.toInt()
-                    else -> {}
+                caption = "$no$dots ${g.sans[mi]}${c?.nag ?: ""}"
+                if (c != null) {
+                    color = c.color.toInt()
+                    if (c.serious) bad = last!!.to
                 }
             }
             val result = if (k == n) when (g.rec.result) {
@@ -388,7 +487,7 @@ object GameAnalysis {
             val delay = when {
                 k == 0 -> 1500
                 k == n -> 3500
-                c == MoveClass.BLUNDER || c == MoveClass.MISTAKE -> msPerMove * 2 // linger on mistakes
+                c != null && (c.serious || c == MoveClass.BRILLIANT || c == MoveClass.GREAT) -> msPerMove * 2 // linger on the big moments
                 else -> msPerMove
             }
             gw.frame(px, delay)

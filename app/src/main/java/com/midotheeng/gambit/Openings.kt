@@ -33,6 +33,10 @@ object Openings {
     val lines = mutableListOf<OLine>()
     private val bookMoves = mapOf(true to mutableMapOf<String, MutableSet<String>>(), false to mutableMapOf())
     private val nodes = mapOf(true to mutableSetOf<String>(), false to mutableSetOf())
+    private val allLineMoves = mutableSetOf<String>() // "position key|uci" for every move of every line
+
+    /** Is this move part of any repertoire line (either colour)? Used to mark "book" moves in reviews. */
+    fun isBook(p: Position, uci: String) = (key(p) + "|" + uci) in allLineMoves
 
     val groups get() = linkedMapOf(
         "black-e4" to t("بالأسود ضد 1.e4", "Black vs 1.e4"),
@@ -74,6 +78,7 @@ object Openings {
             for (om in line.moves) {
                 val m = p.parseUci(om.uci) ?: break
                 if (p.whiteToMove() == line.userWhite) bookMoves[line.userWhite]!!.getOrPut(key(p)) { mutableSetOf() }.add(om.uci)
+                allLineMoves += key(p) + "|" + om.uci
                 p = p.play(m)
                 nodes[line.userWhite]!!.add(key(p))
             }

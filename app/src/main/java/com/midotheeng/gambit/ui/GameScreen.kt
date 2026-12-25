@@ -64,24 +64,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Inacc = Color(0xFFFFCA28)
-private val Mist = Color(0xFFFF9800)
-
-private fun classColor(c: MoveClass) = when (c) {
-    MoveClass.BLUNDER -> Color(0xFFFF5252)
-    MoveClass.MISTAKE -> Mist
-    MoveClass.INACCURACY -> Inacc
-    MoveClass.BEST -> Good
-    MoveClass.GOOD -> Color(0xFFDDDDDD)
-}
-
-private fun className(c: MoveClass) = when (c) {
-    MoveClass.BLUNDER -> t("غلطة كبيرة", "Blunder")
-    MoveClass.MISTAKE -> t("غلطة", "Mistake")
-    MoveClass.INACCURACY -> t("مش دقيقة", "Inaccuracy")
-    MoveClass.BEST -> t("أحسن نقلة", "Best move")
-    MoveClass.GOOD -> t("كويسة", "Good")
-}
+private fun classColor(c: MoveClass) = Color(c.color)
+private fun className(c: MoveClass) = c.label()
 
 /** Full review of one game: step through it with the engine, jump between your mistakes, export. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -117,7 +101,8 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
 
     val a = analysis
     val classes = remember(a) { a?.let { an -> List(n) { GameAnalysis.classify(an, game, it) } } }
-    val myMistakes = classes?.indices?.filter { game.isMine(it) && classes[it] >= MoveClass.INACCURACY } ?: emptyList()
+    val myMistakes = classes?.indices?.filter { game.isMine(it) && classes[it].bad } ?: emptyList()
+    var suggestNext by rememberSaveable { mutableStateOf(false) }
 
     // PGN / PNG export
     val savePgn = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-chess-pgn")) { uri ->
@@ -154,12 +139,14 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
     }
 
     // ---------- pieces of the screen ----------
-    val showingBest = showBest && ply > 0 && a?.best?.getOrNull(ply - 1) != null
-    val boardPos = if (showingBest) game.positions[ply - 1] else game.positions[ply]
-    val betterMove = if (showingBest) game.positions[ply - 1].parseUci(a!!.best[ply - 1]!!) else null
-    // the engine's best move in the position on the board, always shown as an arrow
-    val bestHere = a?.best?.getOrNull(if (showingBest) ply - 1 else ply)?.let { boardPos.parseUci(it) }
-    val cpNow = a?.cpWhite?.getOrNull(if (showingBest) ply - 1 else ply)
+    val mi = ply - 1 // the move that led to the board position (-1 at the start)
+    val cls = if (mi >= 0) classes?.getOrNull(mi) else null
+    val bestOfPlayed = if (mi >= 0) a?.best?.getOrNull(mi)?.let { game.positions[mi].parseUci(it) } else null
+    val playedIsBest = bestOfPlayed != null && game.moves[mi].from == bestOfPlayed.from && game.moves[mi].to == bestOfPlayed.to
+    // "show best": play the engine's move instead of yours, so you see the position you should have had
+    val showingBest = showBest && bestOfPlayed != null && !playedIsBest
+    val boardPos = if (showingBest) game.positions[mi].play(bestOfPlayed!!) else game.positions[ply]
+    val cpNow = a?.cpWhite?.getOrNull(if (showingBest) mi else ply)
 
     val header: @Composable () -> Unit = {
         RowSpaced {
@@ -182,15 +169,44 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
                 Bar(done / (n + 1f))
             }
         } else {
-            val mc = classes!!
-            val mineIdx = mc.indices.filter { game.isMine(it) }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("${GameAnalysis.accuracy(a, game, rec.userWhite)}%", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Small(t("دقتك • الخصم ${GameAnalysis.accuracy(a, game, !rec.userWhite)}%", "your accuracy • opponent ${GameAnalysis.accuracy(a, game, !rec.userWhite)}%"))
+            RowSpaced {
+                Column {
+                    Small(t("دقتك", "Your accuracy"))
+                    Text("${GameAnalysis.accuracy(a, game, rec.userWhite)}%", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Small(t("دقة الخصم", "Opponent"))
+                    Text("${GameAnalysis.accuracy(a, game, !rec.userWhite)}%", color = Muted, fontSize = 18.sp)
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                listOf(MoveClass.BLUNDER, MoveClass.MISTAKE, MoveClass.INACCURACY).forEach { c ->
-                    Text("${c.symbol} ${mineIdx.count { mc[it] == c }} ${className(c)}", color = classColor(c), fontSize = 13.sp)
+        }
+    }
+
+    /** Chess.com-style table: how many moves of each kind, you vs your opponent. */
+    val table: @Composable () -> Unit = {
+        val mc = classes
+        if (mc != null) Panel {
+            H2(t("ملخص الماتش", "Game summary"))
+            RowSpaced {
+                Small("")
+                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Small(t("انت", "You")); Small(t("الخصم", "Opp."))
+                }
+            }
+            MoveClass.values().forEach { c ->
+                val mine = mc.indices.count { game.isMine(it) && mc[it] == c }
+                val theirs = mc.indices.count { !game.isMine(it) && mc[it] == c }
+                RowSpaced {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.size(22.dp).clip(androidx.compose.foundation.shape.CircleShape).background(classColor(c)), contentAlignment = Alignment.Center) {
+                            Text(c.badge, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text(c.label(), color = Color(0xFFDDDDDD), fontSize = 14.sp)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(30.dp)) {
+                        Text("$mine", color = if (mine > 0) classColor(c) else Muted, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text("$theirs", color = Muted, fontSize = 15.sp)
+                    }
                 }
             }
         }
@@ -210,67 +226,103 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
     }
 
     val board: @Composable (Modifier) -> Unit = { mod ->
+        val shown = if (showingBest) bestOfPlayed else if (mi >= 0) game.moves[mi] else null
+        val shownCls = if (showingBest) MoveClass.BEST else cls
+        val tint = if (shown != null && shownCls != null) classColor(shownCls).copy(alpha = 0.55f) else null
+        val arrows = buildList {
+            // what should have been played instead (green), like Chess.com
+            if (!showingBest && bestOfPlayed != null && !playedIsBest && cls != null && cls != MoveClass.BOOK) add(bestOfPlayed to Color(0xCC15781B))
+            // optional hint for the next move (blue)
+            if (suggestNext) a?.best?.getOrNull(ply)?.let { game.positions[ply].parseUci(it) }?.let { add(it to Color(0xCC2F7DD1)) }
+        }
         ChessBoard(
             boardPos, flipped = !rec.userWhite, enabled = false,
-            lastMove = if (showingBest) null else if (ply > 0) game.moves[ply - 1] else null,
-            good = betterMove?.to ?: -1,
-            bad = if (!showingBest && ply > 0 && classes != null && classes[ply - 1] >= MoveClass.MISTAKE) game.moves[ply - 1].to else -1,
+            lastMove = if (tint == null) shown else null,
             modifier = mod,
-            arrows = listOfNotNull(bestHere),
+            colorArrows = arrows,
+            tints = if (shown != null && tint != null) mapOf(shown.from to tint, shown.to to tint) else emptyMap(),
+            badge = if (shown != null && shownCls != null) Triple(shown.to, shownCls.badge, classColor(shownCls)) else null,
         ) {}
     }
 
+    // chess board controls always run left-to-right, also in Arabic
     val controls: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                GhostButton("⏮", Modifier.weight(1f)) { ply = 0; showBest = false }
-                GhostButton("◀", Modifier.weight(1f)) { if (ply > 0) ply--; showBest = false }
-                GhostButton("▶", Modifier.weight(1f)) { if (ply < n) ply++; showBest = false }
-                GhostButton("⏭", Modifier.weight(1f)) { ply = n; showBest = false }
-            }
-            if (myMistakes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                GhostButton(t("◀ غلطتي", "◀ My mistake"), Modifier.weight(1f)) {
-                    myMistakes.lastOrNull { it + 1 < ply }?.let { ply = it + 1; showBest = false }
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    GhostButton("⏮", Modifier.weight(1f)) { ply = 0; showBest = false }
+                    GhostButton("◀", Modifier.weight(1f)) { if (ply > 0) ply--; showBest = false }
+                    GhostButton("▶", Modifier.weight(1f)) { if (ply < n) ply++; showBest = false }
+                    GhostButton("⏭", Modifier.weight(1f)) { ply = n; showBest = false }
                 }
-                GoldButton(t("غلطتي ▶", "My mistake ▶"), Modifier.weight(1f)) {
-                    myMistakes.firstOrNull { it + 1 > ply }?.let { ply = it + 1; showBest = false }
+                if (myMistakes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    GhostButton(t("◀ الغلطة اللي فاتت", "◀ Previous mistake"), Modifier.weight(1f)) {
+                        myMistakes.lastOrNull { it + 1 < ply }?.let { ply = it + 1; showBest = false }
+                    }
+                    GoldButton(t("الغلطة الجاية ▶", "Next mistake ▶"), Modifier.weight(1f)) {
+                        myMistakes.firstOrNull { it + 1 > ply }?.let { ply = it + 1; showBest = false }
+                    }
                 }
             }
         }
     }
 
+    /** The coach panel: what you played, how good it was, and what should have been played. */
     val info: @Composable () -> Unit = {
         Panel {
-            if (ply > 0) {
-                val mi = ply - 1
-                val c = classes?.get(mi)
+            if (mi >= 0 && a != null && cls != null) {
                 val no = game.positions[mi].fullmoveNumber()
                 val dots = if (game.moverWhite(mi)) "." else "..."
-                RowSpaced {
-                    Text("$no$dots ${game.sans[mi]}${c?.symbol?.takeIf { it != "✓" } ?: ""}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    if (c != null) Text(className(c), color = classColor(c), fontSize = 14.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(classColor(cls)), contentAlignment = Alignment.Center) {
+                        Text(cls.badge, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("$no$dots ${game.sans[mi]}${cls.nag}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Text(cls.label() + "  •  " + if (game.isMine(mi)) t("نقلتك", "your move") else t("نقلة الخصم", "opponent's move"), color = classColor(cls), fontSize = 13.sp)
+                    }
+                    Text(pawns(a.cpWhite[ply] * (if (rec.userWhite) 1 else -1)), color = Muted, fontSize = 14.sp)
                 }
-                Small(if (game.isMine(mi)) t("نقلتك", "Your move") else t("نقلة ${rec.opponent}", "${rec.opponent}'s move"))
-                if (a != null && c != null && c >= MoveClass.INACCURACY) {
-                    Body(GameAnalysis.explain(a, game, mi))
+                Body(GameAnalysis.coach(a, game, mi, cls))
+
+                // played vs best, side by side
+                if (bestOfPlayed != null && !playedIsBest && cls != MoveClass.BOOK) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(classColor(cls).copy(alpha = 0.18f)).padding(10.dp)
+                            ) {
+                                Small(t("اتلعبت", "Played"))
+                                Text(game.sans[mi], color = classColor(cls), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Small(pawns(a.cpWhite[mi + 1] * (if (game.moverWhite(mi)) 1 else -1)))
+                            }
+                            Column(
+                                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color(0x2681B64C)).padding(10.dp)
+                            ) {
+                                Small(t("أحسن نقلة", "Best"))
+                                Text(game.positions[mi].san(bestOfPlayed), color = Color(0xFF81B64C), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Small(pawns(a.cpWhite[mi] * (if (game.moverWhite(mi)) 1 else -1)))
+                            }
+                        }
+                    }
+                    if (cls.bad) Small(GameAnalysis.explain(a, game, mi))
+                    val line = GameAnalysis.line(game.positions[mi], a.pv[mi], 6)
+                    if (line.isNotBlank()) Small(t("الخط الأحسن: ", "Best line: ") + line)
                     GhostButton(
-                        if (showBest) t("ارجع للنقلة اللي اتلعبت", "Back to the move played") else t("ورّيني كان المفروض ألعب إيه", "Show what I should have played"),
+                        if (showBest) t("ارجع للنقلة اللي اتلعبت", "Back to the move played") else t("العب أحسن نقلة على الرقعة", "Play the best move on the board"),
                         Modifier.fillMaxWidth(),
                     ) { showBest = !showBest }
-                } else if (a != null && c == MoveClass.BEST) Small(t("دي نفس نقلة المحرك 👌", "Same as the engine's choice 👌"), Good)
-            } else Small(t("اضغط ▶ أو \"غلطتي ▶\" عشان تبدأ.", "Press ▶ or \"My mistake ▶\" to start."))
+                }
+            } else if (a == null) Small(t("استنى التحليل يخلص…", "Waiting for the analysis…"))
+            else Small(t("اضغط ▶ أو \"الغلطة الجاية ▶\" عشان تبدأ.", "Press ▶ or \"Next mistake ▶\" to start."))
 
-            // the best move in the position on the board right now
-            if (a != null && bestHere != null) {
-                val who = if (boardPos.whiteToMove() == rec.userWhite) t("ليك", "for you") else t("للخصم", "for your opponent")
-                Text(
-                    t("➜ أحسن نقلة هنا $who: ", "➜ Best move here $who: ") + boardPos.san(bestHere) + "  (" + pawns(cpNow ?: 0) + ")",
-                    color = Good, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+            if (a != null && ply < n) {
+                androidx.compose.material3.FilterChip(
+                    suggestNext, { suggestNext = !suggestNext },
+                    { Text(t("وريني أحسن نقلة جاية (سهم أزرق)", "Show the best next move (blue arrow)")) },
+                    colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF2F7DD1), selectedLabelColor = Color.White),
                 )
-                val pvIdx = if (showingBest) ply - 1 else ply
-                val line = GameAnalysis.line(boardPos, a.pv[pvIdx], 6)
-                if (line.isNotBlank()) Small(t("الخط: ", "Line: ") + line)
-            } else if (a != null && ply == n) Small(t("آخر الماتش.", "End of the game."))
+            }
         }
     }
 
@@ -292,7 +344,7 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
                 }
                 drawPath(path, Color.White, style = Stroke(width = 3f))
                 classes?.forEachIndexed { i, c ->
-                    if (game.isMine(i) && c >= MoveClass.MISTAKE) {
+                    if (game.isMine(i) && (c.serious || c == MoveClass.BRILLIANT || c == MoveClass.GREAT)) {
                         val x = size.width * (i + 1) / n
                         drawCircle(classColor(c), 6f, Offset(x, mid - mid * com.midotheeng.gambit.chess.Eval.winChance(a.cpWhite[i + 1]).toFloat() * 0.92f))
                     }
@@ -306,21 +358,44 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
     val movesList: @Composable () -> Unit = {
         Panel {
             H2(t("النقلات", "Moves"))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                game.sans.forEachIndexed { i, san ->
-                    val c = classes?.get(i)
-                    val label = (if (game.moverWhite(i)) "${game.positions[i].fullmoveNumber()}. " else "") + san + (c?.symbol?.takeIf { it != "✓" } ?: "")
-                    Text(
-                        label,
-                        color = if (c != null && c >= MoveClass.INACCURACY) classColor(c) else Color(0xFFDDDDDD),
-                        fontSize = 14.sp,
-                        fontWeight = if (i == ply - 1) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (i == ply - 1) Color(0xFF3A1416) else Color.Transparent)
-                            .clickable { ply = i + 1; showBest = false }
-                            .padding(horizontal = 6.dp, vertical = 3.dp),
-                    )
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val firstBlack = n > 0 && !game.moverWhite(0)
+                    val rows = (if (firstBlack) listOf(-1) else emptyList()) + (0 until n).filter { game.moverWhite(it) }
+                    rows.forEach { wi ->
+                        val bi = if (wi < 0) 0 else wi + 1
+                        val no = game.positions[if (wi >= 0) wi else 0].fullmoveNumber()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("$no.", color = Muted, fontSize = 13.sp, modifier = Modifier.width(34.dp))
+                            listOf(wi, bi.takeIf { it < n && !game.moverWhite(it) } ?: -2).forEach { i ->
+                                Box(Modifier.weight(1f)) {
+                                    if (i >= 0) {
+                                        val c = classes?.get(i)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(if (i == ply - 1) Color(0xFF3A1416) else Color.Transparent)
+                                                .clickable { ply = i + 1; showBest = false }
+                                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                                        ) {
+                                            if (c != null && c != MoveClass.GOOD && c != MoveClass.EXCELLENT) Box(
+                                                Modifier.size(16.dp).clip(androidx.compose.foundation.shape.CircleShape).background(classColor(c)),
+                                                contentAlignment = Alignment.Center,
+                                            ) { Text(c.badge, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold) }
+                                            Text(
+                                                game.sans[i],
+                                                color = if (c != null && c.bad) classColor(c) else Color(0xFFDDDDDD),
+                                                fontSize = 14.sp,
+                                                fontWeight = if (i == ply - 1) FontWeight.Bold else FontWeight.Normal,
+                                            )
+                                        }
+                                    } else if (i == -1) Text("…", color = Muted)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -378,7 +453,7 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
                             Column(
                                 Modifier.weight(1f).verticalScroll(scroll).padding(end = 12.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) { header(); summary(); info(); graph(); movesList(); export() }
+                            ) { header(); summary(); info(); graph(); table(); movesList(); export() }
                             pinned()
                         }
                     }
@@ -394,7 +469,7 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
                     // big board, but the explanation under it still shows on a tablet without scrolling
                     val boardSize = minOf(W - 24.dp, H * 0.62f)
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { board(Modifier.size(boardSize)) }
-                    info(); graph(); movesList(); export()
+                    info(); graph(); table(); movesList(); export()
                 }
                 pinned()
             }
