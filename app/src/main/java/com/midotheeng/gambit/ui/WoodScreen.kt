@@ -50,7 +50,7 @@ import kotlinx.coroutines.withContext
 
 private enum class WS { SOLVING, WRONG, SHOWN, DONE }
 
-/** The Woodpecker Method: one fixed set, solved in cycles, each cycle in half the time. */
+/** The Woodpecker Method: one fixed set, solved in cycles until the patterns are automatic. No timers. */
 @Composable
 fun WoodScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
     val ctx = LocalContext.current
@@ -117,8 +117,8 @@ fun WoodScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
             Panel {
                 H2(t("إزاي الطريقة دي بتشتغل", "How the method works"), Gold)
                 Body(t(
-                    "مجموعة ألغاز واحدة ثابتة، بتحلها كلها مرة ورا مرة. كل دورة بتحاول تخلّصها في نص وقت الدورة اللي قبلها، لحد ما الأفكار تبقى أوتوماتيك في دماغك. خد يوم أو اتنين راحة بين كل دورة.",
-                    "One fixed set of puzzles, solved all the way through again and again. Each cycle you try to finish in half the time of the last, until the patterns are automatic. Rest a day or two between cycles.",
+                    "مجموعة ألغاز واحدة ثابتة، بتحلها كلها مرة ورا مرة لحد ما الأفكار تبقى أوتوماتيك في دماغك. خد يوم أو اتنين راحة بين كل دورة.",
+                    "One fixed set of puzzles, solved all the way through again and again until the patterns are automatic. Rest a day or two between cycles.",
                 ))
             }
             Panel {
@@ -163,24 +163,23 @@ fun WoodScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
                 RowSpaced {
                     Text(t("دورة ${c.number}", "Cycle ${c.number}"), color = Color.White)
                     Text(
-                        "${Woodpecker.clock(c.timeMs)} • $pct% • ${c.index}/${set.puzzles.size}" + if (c.finishedDay < 0) t(" (شغّالة)", " (in progress)") else "",
+                        "$pct% • ${c.index}/${set.puzzles.size}" + if (c.finishedDay < 0) t(" (شغّالة)", " (in progress)") else "",
                         color = if (c.finishedDay < 0) Gold else Muted, fontSize = 13.sp,
                     )
                 }
             }
-            set.targetMs?.let { Small(t("هدف الدورة الجاية: ${Woodpecker.clock(it)} (نص وقت اللي فاتت)", "Next cycle target: ${Woodpecker.clock(it)} (half the last one)"), Gold) }
             if (cycle == null) GoldButton(
                 if (set.cycles.isEmpty()) t("ابدأ الدورة الأولى", "Start cycle 1") else t("ابدأ الدورة ${set.cycles.size + 1}", "Start cycle ${set.cycles.size + 1}"),
                 Modifier.fillMaxWidth(),
             ) { Woodpecker.startCycle() }
         }
 
-        if (cycle != null && cycle.index < set.puzzles.size) WoodSolver(set.puzzles.size, cycle.index, cycle.timeMs, set.targetMs)
+        if (cycle != null && cycle.index < set.puzzles.size) WoodSolver(set.puzzles.size, cycle.index)
         else if (cycle == null && set.cycles.isNotEmpty()) Panel {
             val last = set.lastFinished
             if (last != null) {
                 H2(t("خلصت الدورة ${last.number} ✓", "Cycle ${last.number} done ✓"), Good)
-                Small(t("خد يوم أو اتنين راحة، وبعدين ابدأ الدورة الجاية وحاول تخلّصها في نص الوقت.", "Rest a day or two, then start the next cycle and aim for half the time."))
+                Small(t("خد يوم أو اتنين راحة، وبعدين ابدأ الدورة الجاية.", "Rest a day or two, then start the next cycle."))
             }
         }
 
@@ -197,7 +196,7 @@ fun WoodScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
 }
 
 @Composable
-private fun WoodSolver(total: Int, index: Int, cycleMs: Long, target: Long?) {
+private fun WoodSolver(total: Int, index: Int) {
     val scope = rememberCoroutineScope()
     val p = Woodpecker.set!!.puzzles[index]
     var pos by remember(index) { mutableStateOf(Position.fromFen(p.fen)) }
@@ -208,27 +207,15 @@ private fun WoodSolver(total: Int, index: Int, cycleMs: Long, target: Long?) {
     var good by remember(index) { mutableIntStateOf(-1) }
     var bad by remember(index) { mutableIntStateOf(-1) }
     val solverWhite = remember(index) { Position.fromFen(p.fen).whiteToMove() }
-    // time on this puzzle; the cycle clock only runs while you're here
-    var startedAt by remember(index) { mutableLongStateOf(System.currentTimeMillis()) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
-    DisposableEffect(index) {
-        onDispose { if (state == WS.SOLVING || state == WS.WRONG) Woodpecker.addTime(System.currentTimeMillis() - startedAt) }
-    }
 
     fun finish(solved: Boolean) {
-        val spent = System.currentTimeMillis() - startedAt
-        startedAt = System.currentTimeMillis()
         state = WS.DONE
-        Woodpecker.record(solved, spent) // moves to the next puzzle
+        Woodpecker.record(solved, 0) // moves to the next puzzle
     }
 
     Panel {
         RowSpaced {
             Text(t("لغز ${index + 1} من $total", "Puzzle ${index + 1} of $total"), color = Color.White, fontWeight = FontWeight.SemiBold)
-            val running = if (state == WS.SOLVING || state == WS.WRONG) now - startedAt else 0
-            Text("⏱ " + Woodpecker.clock(cycleMs + running) + (target?.let { " / " + Woodpecker.clock(it) } ?: ""),
-                color = if (target != null && cycleMs + running > target) Bad else Gold, fontSize = 15.sp)
         }
         Bar(index / total.toFloat())
         Small(if (solverWhite) t("الأبيض يلعب", "White to move") else t("الأسود يلعب", "Black to move"))
@@ -274,24 +261,20 @@ private fun WoodSolver(total: Int, index: Int, cycleMs: Long, target: Long?) {
 
 /**
  * Training with the printed book: you solve each numbered puzzle from your copy, check the book's
- * solution, and tap ✓ or ✗. The app keeps the clock, the cycles, and the numbers you missed.
+ * solution, and tap ✓ or ✗. The app keeps the cycles and the numbers you missed (no timers).
  */
 @Composable
 private fun BookCompanion() {
     Store.rev.intValue
     val c = Woodpecker.bookCurrent
     var part by rememberSaveable { mutableStateOf("easy") }
-    var startedAt by remember(c?.next, c?.number) { mutableLongStateOf(System.currentTimeMillis()) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var confirmReset by remember { mutableStateOf(false) }
-    LaunchedEffect(c != null) { while (c != null) { now = System.currentTimeMillis(); delay(1000) } }
-    DisposableEffect(c?.number) { onDispose { if (Woodpecker.bookCurrent != null) Woodpecker.bookTime(System.currentTimeMillis() - startedAt) } }
 
     Panel {
         H2(t("📖 مع الكتاب: The Woodpecker Method", "📖 With the book: The Woodpecker Method"), Gold)
         Small(t(
-            "حل كل لغز من نسختك، وراجع الحل في الكتاب، ودوس ✓ أو ✗. الأبلكيشن بيحسب الوقت والدورات وأرقام الألغاز اللي غلطت فيها.",
-            "Solve each puzzle from your copy, check the solution in the book, then tap ✓ or ✗. The app keeps the clock, the cycles and the numbers you missed.",
+            "حل كل لغز من نسختك، وراجع الحل في الكتاب، ودوس ✓ أو ✗. الأبلكيشن بيحسب الدورات وأرقام الألغاز اللي غلطت فيها.",
+            "Solve each puzzle from your copy, check the solution in the book, then tap ✓ or ✗. The app keeps the cycles and the numbers you missed.",
         ))
 
         if (c == null) {
@@ -302,28 +285,23 @@ private fun BookCompanion() {
                 }
             }
             val (_, f, to) = Woodpecker.bookParts.first { it.first == part }
-            Woodpecker.bookTarget(f, to)?.let { Small(t("الهدف: ${Woodpecker.clock(it)} (نص وقت آخر دورة على نفس الجزء)", "Target: ${Woodpecker.clock(it)} (half your last cycle on this part)"), Gold) }
             GoldButton(t("ابدأ دورة ${Woodpecker.book.size + 1}", "Start cycle ${Woodpecker.book.size + 1}"), Modifier.fillMaxWidth()) {
                 Woodpecker.startBookCycle(f, to)
             }
         } else {
-            val running = now - startedAt
-            val target = Woodpecker.bookTarget(c.from, c.to)
             RowSpaced {
                 Text(t("دورة ${c.number} • ${c.from}–${c.to}", "Cycle ${c.number} • ${c.from}–${c.to}"), color = Color.White)
-                Text("⏱ " + Woodpecker.clock(c.timeMs + running) + (target?.let { " / " + Woodpecker.clock(it) } ?: ""),
-                    color = if (target != null && c.timeMs + running > target) Bad else Gold)
             }
             Bar(c.done / c.total.toFloat())
             Text(t("لغز رقم ${c.next}", "Puzzle #${c.next}"), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.material3.Button(
-                    { Woodpecker.bookAnswer(false, System.currentTimeMillis() - startedAt) }, Modifier.weight(1f),
+                    { Woodpecker.bookAnswer(false, 0) }, Modifier.weight(1f),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF5A1A1A), contentColor = Color.White),
                 ) { Text(t("✗ غلطت", "✗ Missed"), fontSize = 18.sp) }
                 androidx.compose.material3.Button(
-                    { Woodpecker.bookAnswer(true, System.currentTimeMillis() - startedAt) }, Modifier.weight(1f),
+                    { Woodpecker.bookAnswer(true, 0) }, Modifier.weight(1f),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF1E5A2A), contentColor = Color.White),
                 ) { Text(t("✓ حليته", "✓ Solved"), fontSize = 18.sp) }
             }
@@ -338,7 +316,7 @@ private fun BookCompanion() {
             val pct = if (b.total == 0) 0 else (b.total - b.missed.size) * 100 / b.total
             RowSpaced {
                 Text(t("دورة ${b.number} • ${b.from}–${b.to}", "Cycle ${b.number} • ${b.from}–${b.to}"), color = Color(0xFFDDDDDD), fontSize = 14.sp)
-                Text("${Woodpecker.clock(b.timeMs)} • $pct%", color = Muted, fontSize = 13.sp)
+                Text("$pct%", color = Muted, fontSize = 13.sp)
             }
         }
         Woodpecker.book.lastOrNull { it.finishedDay >= 0 }?.let { b ->
