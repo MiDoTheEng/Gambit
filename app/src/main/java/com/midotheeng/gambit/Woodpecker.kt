@@ -20,6 +20,21 @@ class WoodCycle(
     var finishedDay: Long = -1,
 )
 
+/** A cycle done from the printed book: the app keeps the clock and which puzzle numbers you missed. */
+class BookCycle(
+    val number: Int,
+    val from: Int,
+    val to: Int,
+    var next: Int,              // next puzzle number to solve
+    var timeMs: Long = 0,
+    val missed: MutableList<Int> = mutableListOf(),
+    var finishedDay: Long = -1,
+    val startedDay: Long = today(),
+) {
+    val done get() = next - from
+    val total get() = to - from + 1
+}
+
 class WoodSet(val name: String, val source: String, val puzzles: List<WoodPuzzle>, val cycles: MutableList<WoodCycle>) {
     val current: WoodCycle? get() = cycles.lastOrNull()?.takeIf { it.finishedDay < 0 }
     val lastFinished: WoodCycle? get() = cycles.lastOrNull { it.finishedDay >= 0 }
@@ -35,6 +50,44 @@ class WoodSet(val name: String, val source: String, val puzzles: List<WoodPuzzle
 object Woodpecker {
     var set: WoodSet? = null
         private set
+
+    /** Book companion: cycles done from the reader's own copy of The Woodpecker Method. */
+    val book = mutableListOf<BookCycle>()
+    val bookParts = listOf(
+        Triple("easy", 1, 222), Triple("intermediate", 223, 984), Triple("advanced", 985, 1128), Triple("all", 1, 1128),
+    )
+    fun partName(k: String) = when (k) {
+        "easy" -> t("سهل", "Easy"); "intermediate" -> t("متوسط", "Intermediate"); "advanced" -> t("متقدم", "Advanced"); else -> t("الكتاب كله", "Whole book")
+    }
+    val bookCurrent: BookCycle? get() = book.lastOrNull()?.takeIf { it.finishedDay < 0 }
+
+    fun startBookCycle(from: Int, to: Int) {
+        if (bookCurrent != null) return
+        book += BookCycle(book.size + 1, from, to, from)
+        save()
+    }
+
+    fun bookAnswer(solved: Boolean, elapsedMs: Long) {
+        val c = bookCurrent ?: return
+        if (!solved) c.missed += c.next
+        c.next++
+        c.timeMs += elapsedMs
+        if (c.next > c.to) c.finishedDay = today()
+        save()
+    }
+
+    fun bookUndo() {
+        val c = bookCurrent ?: return
+        if (c.next <= c.from) return
+        c.next--
+        c.missed.remove(c.next)
+        save()
+    }
+
+    fun bookTime(ms: Long) { bookCurrent?.let { it.timeMs += ms; save() } }
+
+    /** Last finished cycle over the same range, for the "half the time" target. */
+    fun bookTarget(from: Int, to: Int): Long? = book.lastOrNull { it.finishedDay >= 0 && it.from == from && it.to == to }?.timeMs?.div(2)
     private var file: File? = null
 
     fun init(dir: File) {
@@ -43,6 +96,7 @@ object Woodpecker {
         runCatching {
             val o = JSONObject(file!!.readText())
             updated = o.optLong("updated")
+            readBook(o.optJSONArray("book"))
             if (!o.optBoolean("empty")) set = fromJson(o)
         }
     }
@@ -56,23 +110,43 @@ object Woodpecker {
         val s = set
         runCatching {
             if (s == null && updated == 0L) file?.delete()
-            else file?.writeText((s?.let { toJson(it) } ?: JSONObject().put("empty", true)).put("updated", updated).toString())
+            else file?.writeText(syncJson().toString())
         }
         if (!fromSync) { Store.dirty = true; Cloud.changedLocally() }
         Store.bump()
     }
 
-    fun syncJson(): JSONObject = (set?.let { toJson(it) } ?: JSONObject().put("empty", true)).put("updated", updated)
+    fun syncJson(): JSONObject = (set?.let { toJson(it) } ?: JSONObject().put("empty", true)).put("updated", updated).put("book", bookJson())
+
+    private fun bookJson() = JSONArray().apply {
+        book.forEach { c ->
+            put(JSONObject().put("n", c.number).put("f", c.from).put("t", c.to).put("x", c.next).put("ms", c.timeMs)
+                .put("m", JSONArray(c.missed)).put("end", c.finishedDay).put("d", c.startedDay))
+        }
+    }
+
+    private fun readBook(a: JSONArray?) {
+        book.clear()
+        if (a == null) return
+        for (i in 0 until a.length()) {
+            val o = a.getJSONObject(i)
+            val m = o.optJSONArray("m")
+            book += BookCycle(o.getInt("n"), o.getInt("f"), o.getInt("t"), o.getInt("x"), o.optLong("ms"),
+                MutableList(m?.length() ?: 0) { m!!.getInt(it) }, o.optLong("end", -1), o.optLong("d"))
+        }
+    }
 
     fun mergeFrom(o: JSONObject) {
         val theirs = o.optLong("updated")
         if (theirs <= updated) return
         set = if (o.optBoolean("empty")) null else runCatching { fromJson(o) }.getOrNull()
+        readBook(o.optJSONArray("book"))
         updated = theirs
         save(fromSync = true)
     }
 
     fun clear() { set = null; save() }
+    fun clearBook() { book.clear(); save() }
 
     // ---------- building a set ----------
 

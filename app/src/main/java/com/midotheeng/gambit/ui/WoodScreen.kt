@@ -3,6 +3,7 @@ package com.midotheeng.gambit.ui
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -84,6 +85,9 @@ fun WoodScreen(modifier: Modifier, onBack: () -> Unit) {
             H1(t("نقّار الخشب", "Woodpecker"))
             TextButton(onBack) { Text(t("رجوع", "Back"), color = Muted) }
         }
+
+        BookCompanion()
+        H2(t("أو مجموعة ألغاز تحلها هنا على الرقعة", "Or a puzzle set you solve here on the board"), Muted)
 
         if (set == null) {
             Panel {
@@ -240,5 +244,89 @@ private fun WoodSolver(total: Int, index: Int, cycleMs: Long, target: Long?) {
         }
         WS.SHOWN -> Small(t("الحل متعلّم عليه بالأخضر. العبه وكمّل.", "The solution is highlighted in green. Play it to continue."), Bad)
         else -> {}
+    }
+}
+
+
+/**
+ * Training with the printed book: you solve each numbered puzzle from your copy, check the book's
+ * solution, and tap ✓ or ✗. The app keeps the clock, the cycles, and the numbers you missed.
+ */
+@Composable
+private fun BookCompanion() {
+    Store.rev.intValue
+    val c = Woodpecker.bookCurrent
+    var part by rememberSaveable { mutableStateOf("easy") }
+    var startedAt by remember(c?.next, c?.number) { mutableLongStateOf(System.currentTimeMillis()) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var confirmReset by remember { mutableStateOf(false) }
+    LaunchedEffect(c != null) { while (c != null) { now = System.currentTimeMillis(); delay(1000) } }
+    DisposableEffect(c?.number) { onDispose { if (Woodpecker.bookCurrent != null) Woodpecker.bookTime(System.currentTimeMillis() - startedAt) } }
+
+    Panel {
+        H2(t("📖 مع الكتاب: The Woodpecker Method", "📖 With the book: The Woodpecker Method"), Gold)
+        Small(t(
+            "حل كل لغز من نسختك، وراجع الحل في الكتاب، ودوس ✓ أو ✗. الأبلكيشن بيحسب الوقت والدورات وأرقام الألغاز اللي غلطت فيها.",
+            "Solve each puzzle from your copy, check the solution in the book, then tap ✓ or ✗. The app keeps the clock, the cycles and the numbers you missed.",
+        ))
+
+        if (c == null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                Woodpecker.bookParts.forEach { (k, f, to) ->
+                    FilterChip(part == k, { part = k }, { Text("${Woodpecker.partName(k)} $f–$to") },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White))
+                }
+            }
+            val (_, f, to) = Woodpecker.bookParts.first { it.first == part }
+            Woodpecker.bookTarget(f, to)?.let { Small(t("الهدف: ${Woodpecker.clock(it)} (نص وقت آخر دورة على نفس الجزء)", "Target: ${Woodpecker.clock(it)} (half your last cycle on this part)"), Gold) }
+            GoldButton(t("ابدأ دورة ${Woodpecker.book.size + 1}", "Start cycle ${Woodpecker.book.size + 1}"), Modifier.fillMaxWidth()) {
+                Woodpecker.startBookCycle(f, to)
+            }
+        } else {
+            val running = now - startedAt
+            val target = Woodpecker.bookTarget(c.from, c.to)
+            RowSpaced {
+                Text(t("دورة ${c.number} • ${c.from}–${c.to}", "Cycle ${c.number} • ${c.from}–${c.to}"), color = Color.White)
+                Text("⏱ " + Woodpecker.clock(c.timeMs + running) + (target?.let { " / " + Woodpecker.clock(it) } ?: ""),
+                    color = if (target != null && c.timeMs + running > target) Bad else Gold)
+            }
+            Bar(c.done / c.total.toFloat())
+            Text(t("لغز رقم ${c.next}", "Puzzle #${c.next}"), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.Button(
+                    { Woodpecker.bookAnswer(false, System.currentTimeMillis() - startedAt) }, Modifier.weight(1f),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF5A1A1A), contentColor = Color.White),
+                ) { Text(t("✗ غلطت", "✗ Missed"), fontSize = 18.sp) }
+                androidx.compose.material3.Button(
+                    { Woodpecker.bookAnswer(true, System.currentTimeMillis() - startedAt) }, Modifier.weight(1f),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF1E5A2A), contentColor = Color.White),
+                ) { Text(t("✓ حليته", "✓ Solved"), fontSize = 18.sp) }
+            }
+            RowSpaced {
+                Small(t("صح ${c.done - c.missed.size} • غلط ${c.missed.size}", "Right ${c.done - c.missed.size} • missed ${c.missed.size}"))
+                TextButton({ Woodpecker.bookUndo() }) { Text(t("↶ رجّع آخر واحد", "↶ Undo last"), color = Muted) }
+            }
+        }
+
+        // history, and the numbers to look at again
+        Woodpecker.book.filter { it.finishedDay >= 0 }.forEach { b ->
+            val pct = if (b.total == 0) 0 else (b.total - b.missed.size) * 100 / b.total
+            RowSpaced {
+                Text(t("دورة ${b.number} • ${b.from}–${b.to}", "Cycle ${b.number} • ${b.from}–${b.to}"), color = Color(0xFFDDDDDD), fontSize = 14.sp)
+                Text("${Woodpecker.clock(b.timeMs)} • $pct%", color = Muted, fontSize = 13.sp)
+            }
+        }
+        Woodpecker.book.lastOrNull { it.finishedDay >= 0 }?.let { b ->
+            if (b.missed.isNotEmpty()) Small(t("راجع دول من الدورة اللي فاتت: ", "Look again at these from your last cycle: ") + b.missed.joinToString(", "), Bad)
+            if (c == null) Small(t("خد يوم أو اتنين راحة قبل الدورة الجاية.", "Rest a day or two before the next cycle."))
+        }
+        if (Woodpecker.book.isNotEmpty()) {
+            if (!confirmReset) TextButton({ confirmReset = true }) { Text(t("امسح دورات الكتاب", "Clear book cycles"), color = Muted) }
+            else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton(t("لأ", "No"), Modifier.weight(1f)) { confirmReset = false }
+                GoldButton(t("امسح", "Delete"), Modifier.weight(1f)) { Woodpecker.clearBook(); confirmReset = false }
+            }
+        }
     }
 }
