@@ -52,7 +52,7 @@ private enum class WS { SOLVING, WRONG, SHOWN, DONE }
 
 /** The Woodpecker Method: one fixed set, solved in cycles, each cycle in half the time. */
 @Composable
-fun WoodScreen(modifier: Modifier, onBack: () -> Unit) {
+fun WoodScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     Store.rev.intValue
     val scope = rememberCoroutineScope()
@@ -82,8 +82,32 @@ fun WoodScreen(modifier: Modifier, onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         RowSpaced {
-            H1(t("نقّار الخشب", "Woodpecker"))
-            TextButton(onBack) { Text(t("رجوع", "Back"), color = Muted) }
+            H1(t("ألغاز نقّار الخشب", "Woodpecker puzzles"))
+            if (onBack != null) TextButton(onBack) { Text(t("رجوع", "Back"), color = Muted) }
+        }
+
+        // today's share of the cycle
+        Panel {
+            val done = Woodpecker.doneToday()
+            val goal = Woodpecker.dailyGoal
+            RowSpaced {
+                H2(t("النهارده", "Today"))
+                Text("$done / $goal" + (if (Woodpecker.streak() > 0) "   🔥 ${Woodpecker.streak()}" else ""),
+                    color = if (done >= goal) Good else Gold, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+            Bar(done / goal.toFloat(), if (done >= goal) Good else Gold)
+            Small(if (done >= goal) t("خلصت هدف النهارده ✓ تقدر تكمّل لو حابب.", "Today's goal done ✓ Keep going if you like.")
+                else t("حل ${goal - done} لغز كمان من دورتك النهارده.", "Solve ${goal - done} more puzzles from your cycle today."))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(10, 20, 30, 50).forEach { n ->
+                    FilterChip(goal == n, { Woodpecker.setGoal(n) }, { Text(t("$n في اليوم", "$n / day")) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White))
+                }
+            }
+            // how long the current cycle takes at this pace
+            val left = Woodpecker.bookCurrent?.let { it.to - it.next + 1 }
+                ?: Woodpecker.set?.current?.let { Woodpecker.set!!.puzzles.size - it.index }
+            if (left != null && left > 0) Small(t("بالمعدل ده، الدورة هتخلص في ${(left + goal - 1) / goal} يوم.", "At this pace the cycle ends in ${(left + goal - 1) / goal} days."))
         }
 
         BookCompanion()

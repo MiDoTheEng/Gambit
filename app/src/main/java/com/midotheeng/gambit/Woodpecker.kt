@@ -61,6 +61,21 @@ object Woodpecker {
     }
     val bookCurrent: BookCycle? get() = book.lastOrNull()?.takeIf { it.finishedDay < 0 }
 
+    // ---------- daily goal: a fixed number of cycle puzzles every day ----------
+    var dailyGoal = 20
+        private set
+    private val daily = mutableMapOf<Long, Int>() // day -> puzzles done (board set + book)
+    fun doneToday() = daily[today()] ?: 0
+    fun setGoal(n: Int) { dailyGoal = n; save() }
+    /** Days in a row the daily goal was met. */
+    fun streak(): Int {
+        var d = today(); if ((daily[d] ?: 0) < dailyGoal) d--
+        var n = 0
+        while ((daily[d] ?: 0) >= dailyGoal) { n++; d-- }
+        return n
+    }
+    private fun countToday(delta: Int) { daily[today()] = ((daily[today()] ?: 0) + delta).coerceAtLeast(0) }
+
     fun startBookCycle(from: Int, to: Int) {
         if (bookCurrent != null) return
         book += BookCycle(book.size + 1, from, to, from)
@@ -71,6 +86,7 @@ object Woodpecker {
         val c = bookCurrent ?: return
         if (!solved) c.missed += c.next
         c.next++
+        countToday(1)
         c.timeMs += elapsedMs
         if (c.next > c.to) c.finishedDay = today()
         save()
@@ -81,6 +97,7 @@ object Woodpecker {
         if (c.next <= c.from) return
         c.next--
         c.missed.remove(c.next)
+        countToday(-1)
         save()
     }
 
@@ -97,6 +114,7 @@ object Woodpecker {
             val o = JSONObject(file!!.readText())
             updated = o.optLong("updated")
             readBook(o.optJSONArray("book"))
+            readDaily(o)
             if (!o.optBoolean("empty")) set = fromJson(o)
         }
     }
@@ -117,12 +135,19 @@ object Woodpecker {
     }
 
     fun syncJson(): JSONObject = (set?.let { toJson(it) } ?: JSONObject().put("empty", true)).put("updated", updated).put("book", bookJson())
+        .put("goal", dailyGoal)
+        .put("daily", JSONObject().apply { daily.forEach { (k, v) -> put(k.toString(), v) } })
 
     private fun bookJson() = JSONArray().apply {
         book.forEach { c ->
             put(JSONObject().put("n", c.number).put("f", c.from).put("t", c.to).put("x", c.next).put("ms", c.timeMs)
                 .put("m", JSONArray(c.missed)).put("end", c.finishedDay).put("d", c.startedDay))
         }
+    }
+
+    private fun readDaily(o: JSONObject) {
+        dailyGoal = o.optInt("goal", dailyGoal)
+        o.optJSONObject("daily")?.let { d -> daily.clear(); d.keys().forEach { k -> daily[k.toLong()] = d.getInt(k) } }
     }
 
     private fun readBook(a: JSONArray?) {
@@ -141,6 +166,7 @@ object Woodpecker {
         if (theirs <= updated) return
         set = if (o.optBoolean("empty")) null else runCatching { fromJson(o) }.getOrNull()
         readBook(o.optJSONArray("book"))
+        readDaily(o)
         updated = theirs
         save(fromSync = true)
     }
@@ -220,6 +246,7 @@ object Woodpecker {
         val c = set?.current ?: return
         if (solved) c.solved++ else c.failed++
         c.index++
+        countToday(1)
         c.timeMs += elapsedMs
         if (c.index >= (set?.puzzles?.size ?: 0)) c.finishedDay = today()
         save()

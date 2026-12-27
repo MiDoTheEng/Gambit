@@ -43,7 +43,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () -> Unit, openLine: (String, Boolean) -> Unit) {
+fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () -> Unit, openLine: (String, Boolean) -> Unit, goPuzzles: () -> Unit = {}) {
     val ctx = LocalContext.current
     Store.rev.intValue
     var settings by remember { mutableStateOf(false) }
@@ -82,6 +82,20 @@ fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () ->
         if (advice.isNotEmpty()) Panel {
             Small(t("المعلم يقولك", "Your coach says"), Gold)
             advice.forEach { Body("• $it") }
+        }
+
+        // Woodpecker: today's share of the cycle
+        run {
+            val wd = com.midotheeng.gambit.Woodpecker.doneToday()
+            val wg = com.midotheeng.gambit.Woodpecker.dailyGoal
+            Panel {
+                RowSpaced {
+                    H2(t("🪵 ألغاز نقّار الخشب", "🪵 Woodpecker puzzles"))
+                    Text("$wd/$wg", color = if (wd >= wg) Good else Gold)
+                }
+                Bar(wd / wg.toFloat(), if (wd >= wg) Good else Gold)
+                GoldButton(if (wd >= wg) t("كمّل", "Keep going") else t("حل ألغاز النهارده", "Solve today's puzzles"), Modifier.fillMaxWidth(), onClick = goPuzzles)
+            }
         }
 
         // tactics

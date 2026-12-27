@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
@@ -156,6 +157,7 @@ fun App() {
         t("تكتيك", "Tactics") to Icons.Filled.Star,
         t("المنهج", "Course") to Icons.AutoMirrored.Filled.List,
         t("تقدّمي", "Progress") to Icons.Filled.CheckCircle,
+        t("ألغاز", "Puzzles") to Icons.Filled.DateRange,
     )
     Scaffold(
         containerColor = Color.Black,
@@ -195,11 +197,12 @@ fun App() {
             // on the tablet, reading screens stay a comfortable width instead of stretching edge to edge
             val narrow = Modifier.padding(pad).widthIn(max = 760.dp)
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { when (tab) {
-                0 -> TodayScreen(narrow, goTactics = { th -> theme = th; tab = 2 }, goReview = { tab = 1 }, openLine = openLine)
+                0 -> TodayScreen(narrow, goTactics = { th -> theme = th; tab = 2 }, goReview = { tab = 1 }, openLine = openLine, goPuzzles = { tab = 5 })
                 1 -> ReviewScreen(m, openGame)
-                2 -> TacticsScreen(m, theme, onTheme = { theme = it }, openWood = { wood = true })
+                2 -> TacticsScreen(m, theme, onTheme = { theme = it }, openWood = { tab = 5 })
                 3 -> CourseScreen(narrow, goTactics = { th -> theme = th; tab = 2 }, openLine = openLine)
-                else -> ProgressScreen(narrow, openGame)
+                4 -> ProgressScreen(narrow, openGame)
+                else -> WoodScreen(narrow)
             } }
         }
     }
