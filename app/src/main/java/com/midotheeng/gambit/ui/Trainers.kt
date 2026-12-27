@@ -59,7 +59,7 @@ private fun matches(pos: Position, user: Move, expectedUci: String): Move? {
 // ======================= Lichess tactics =======================
 
 @Composable
-fun TacticsScreen(modifier: Modifier, theme: String, onTheme: (String) -> Unit) {
+fun TacticsScreen(modifier: Modifier, theme: String, onTheme: (String) -> Unit, openWood: () -> Unit = {}) {
     var puzzle by remember { mutableStateOf<Puzzle?>(null) }
     var pos by remember { mutableStateOf(Position.start()) }
     var step by remember { mutableIntStateOf(0) }
@@ -98,6 +98,14 @@ fun TacticsScreen(modifier: Modifier, theme: String, onTheme: (String) -> Unit) 
             H1(t("تكتيك", "Tactics"))
             Text(t("النهارده ${log.tacticsSolved}/${Store.dailyTarget}", "Today ${log.tacticsSolved}/${Store.dailyTarget}"), color = Gold)
         }
+        // Woodpecker Method: one fixed set in cycles
+        val ws = com.midotheeng.gambit.Woodpecker.set
+        GhostButton(
+            if (ws == null) t("🪵 نقّار الخشب: حل نفس المجموعة في دورات", "🪵 Woodpecker: one set, solved in cycles")
+            else t("🪵 نقّار الخشب • ", "🪵 Woodpecker • ") + (ws.current?.let { c -> t("دورة ${c.number}: ${c.index}/${ws.puzzles.size}", "cycle ${c.number}: ${c.index}/${ws.puzzles.size}") }
+                ?: t("${ws.cycles.size} دورة", "${ws.cycles.size} cycles")),
+            Modifier.fillMaxWidth(), onClick = openWood,
+        )
         val lessons = Course.stages.flatMap { it.lessons }.filter { it.theme != null }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             (listOf("mix" to t("متنوع", "Mixed")) + lessons.map { it.theme!! to it.title }).forEach { (th, name) ->

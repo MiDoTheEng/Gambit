@@ -47,6 +47,7 @@ import com.midotheeng.gambit.ui.ProgressScreen
 import com.midotheeng.gambit.ui.ReviewScreen
 import com.midotheeng.gambit.ui.TacticsScreen
 import com.midotheeng.gambit.ui.TodayScreen
+import com.midotheeng.gambit.ui.WoodScreen
 
 val Gold = Color(0xFFE53935) // accent: red
 val Card = Color(0xFF151515)
@@ -138,7 +139,8 @@ fun App() {
     var game by rememberSaveable { mutableStateOf<String?>(null) }
     var gamePly by rememberSaveable { mutableIntStateOf(0) }
     val openGame: (String, Int) -> Unit = { id, ply -> game = id; gamePly = ply }
-    BackHandler(enabled = line != null || game != null) { if (game != null) game = null else line = null }
+    var wood by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = line != null || game != null || wood) { if (game != null) game = null else if (wood) wood = false else line = null }
     var shown by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(showToday.intValue) {
         if (showToday.intValue > shown) { game = null; line = null; tab = 0 }
@@ -162,7 +164,7 @@ fun App() {
                 tabs.forEachIndexed { i, (label, icon) ->
                     NavigationBarItem(
                         selected = tab == i,
-                        onClick = { tab = i; line = null; game = null },
+                        onClick = { tab = i; line = null; game = null; wood = false },
                         icon = { Icon(icon, null) },
                         label = { Text(label) },
                         colors = NavigationBarItemDefaults.colors(
@@ -180,6 +182,10 @@ fun App() {
             saved.SaveableStateProvider("game:$g") { GameScreen(m, g, gamePly, onBack = { game = null }) }
             return@Scaffold
         }
+        if (wood) {
+            saved.SaveableStateProvider("wood") { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { WoodScreen(m, onBack = { wood = false }) } }
+            return@Scaffold
+        }
         val current = line
         if (current != null) {
             saved.SaveableStateProvider("line:$current") { OpeningScreen(m, current, lineDrill, onBack = { line = null }) }
@@ -191,7 +197,7 @@ fun App() {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { when (tab) {
                 0 -> TodayScreen(narrow, goTactics = { th -> theme = th; tab = 2 }, goReview = { tab = 1 }, openLine = openLine)
                 1 -> ReviewScreen(m, openGame)
-                2 -> TacticsScreen(m, theme, onTheme = { theme = it })
+                2 -> TacticsScreen(m, theme, onTheme = { theme = it }, openWood = { wood = true })
                 3 -> CourseScreen(narrow, goTactics = { th -> theme = th; tab = 2 }, openLine = openLine)
                 else -> ProgressScreen(narrow, openGame)
             } }

@@ -257,6 +257,7 @@ object Cloud {
             .put("settings", JSONObject().put("at", Store.settingsAt).put("reminderOn", Store.reminderOn)
                 .put("reminderMin", Store.reminderMin).put("target", Store.dailyTarget).put("difficulty", Store.difficulty))
             .put("bestStreak", Store.bestStreak)
+            .put("woodpecker", Woodpecker.syncJson())
     }
 
     private fun merge(r: JSONObject) = synchronized(Store) {
@@ -340,6 +341,7 @@ object Cloud {
             }
         }
 
+        r.optJSONObject("woodpecker")?.let { Woodpecker.mergeFrom(it) }
         val best = r.optInt("bestStreak")
         if (best > Store.bestStreak) Store.bestStreak = best
     }

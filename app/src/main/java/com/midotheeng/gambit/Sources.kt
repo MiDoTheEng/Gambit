@@ -229,7 +229,7 @@ object Puzzles {
         }
     }
 
-    private fun parse(o: JSONObject): Puzzle {
+    fun parse(o: JSONObject): Puzzle {
         val game = o.getJSONObject("game")
         val pz = o.getJSONObject("puzzle")
         val sol = pz.getJSONArray("solution").let { a -> List(a.length()) { a.getString(it) } }
