@@ -109,6 +109,13 @@ object Scan {
         return r.readBoard(px, bmp.width, bmp.height, corners)
     }
 
+    /** Finds the board's four corners in the photo, or null. */
+    fun findBoard(bmp: Bitmap): FloatArray? {
+        val px = IntArray(bmp.width * bmp.height)
+        bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+        return com.midotheeng.gambit.chess.SquareReader.detect(px, bmp.width, bmp.height)
+    }
+
     /** Sends the photo to Gemini and returns the board it read (index 0 = a1 … 63 = h8). */
     fun read(bmp: Bitmap): ScanResult {
         val key = Store.geminiKey

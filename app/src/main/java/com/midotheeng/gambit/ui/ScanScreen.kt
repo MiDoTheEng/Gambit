@@ -102,9 +102,20 @@ fun ScanScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
             runCatching {
                 val bmp = withContext(Dispatchers.IO) { Scan.loadImage(ctx, uri) }
                 photo = bmp
-                val iw = bmp.width * 0.04f; val ih = bmp.height * 0.04f
-                listOf(iw, ih, bmp.width - iw, ih, bmp.width - iw, bmp.height - ih, iw, bmp.height - ih).forEachIndexed { i, v -> corners[i] = v }
-                stage = SS.FRAME
+                // find the board by itself, read it, and go straight to the pieces
+                val found = withContext(Dispatchers.Default) { runCatching { Scan.findBoard(bmp) }.getOrNull() }
+                if (found != null) {
+                    found.forEachIndexed { i, v -> corners[i] = v }
+                    val b = withContext(Dispatchers.Default) { Scan.readOffline(ctx, bmp, corners.toFloatArray()) }
+                    for (i in 0 until 64) board[i] = b[i]
+                    sideKnown = false; whiteToMove = true
+                    stage = SS.EDIT
+                } else {
+                    val iw = bmp.width * 0.04f; val ih = bmp.height * 0.04f
+                    listOf(iw, ih, bmp.width - iw, ih, bmp.width - iw, bmp.height - ih, iw, bmp.height - ih).forEachIndexed { i, v -> corners[i] = v }
+                    err = t("مالقيتش الرقعة لوحدي. حط النقط على أركانها.", "Couldn't find the board by myself. Put the dots on its corners.")
+                    stage = SS.FRAME
+                }
             }.onFailure { err = it.message ?: ""; stage = SS.HOME }
         }
     }
@@ -213,7 +224,7 @@ fun ScanScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
 
             SS.READING -> Panel {
                 photo?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().height(220.dp)) }
-                Small(t("بقرا الوضع…", "Reading the position…"), Gold)
+                Small(t("بدوّر على الرقعة وبقرا القطع…", "Finding the board and reading the pieces…"), Gold)
                 Bar(0.5f)
             }
 
@@ -258,6 +269,7 @@ fun ScanScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White))
                     }
                 }
+                if (photo != null) GhostButton(t("القطع مش مظبوطة؟ ظبّط أركان الرقعة", "Pieces wrong? Adjust the board corners"), Modifier.fillMaxWidth()) { stage = SS.FRAME; err = "" }
                 GhostButton(t("⇅ الأسود كان تحت في الصورة؟ اقلب الرقعة", "⇅ Black at the bottom of the photo? Flip the board"), Modifier.fillMaxWidth()) {
                     val flipped = board.toIntArray().reversedArray()
                     for (i in 0 until 64) board[i] = flipped[i]

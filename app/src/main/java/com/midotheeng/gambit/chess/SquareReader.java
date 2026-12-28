@@ -174,4 +174,194 @@ public final class SquareReader {
         for (int i = 0; i < 8; i++) H[i] = A[i][8] / A[i][i];
         return H;
     }
+
+    /**
+     * Finds the board in a photo (e.g. a diagram on a book page). Step 1: in each direction, edges between
+     * squares repeat at a fixed spacing, which gives candidate grids. Step 2: the right grid is the one whose
+     * squares alternate light and dark like a chessboard (measured near each square's corners, away from pieces).
+     * Returns corners (top-left, top-right, bottom-right, bottom-left) or null.
+     */
+    public static float[] detect(int[] argb, int w, int h) {
+        float[] g = new float[w * h];
+        for (int i = 0; i < w * h; i++) {
+            int c = argb[i];
+            g[i] = 0.299f * ((c >> 16) & 255) + 0.587f * ((c >> 8) & 255) + 0.114f * (c & 255);
+        }
+        // integral image for fast box means
+        double[] ii = new double[(w + 1) * (h + 1)];
+        for (int y = 0; y < h; y++) {
+            double row = 0;
+            for (int x = 0; x < w; x++) { row += g[y * w + x]; ii[(y + 1) * (w + 1) + x + 1] = ii[y * (w + 1) + x + 1] + row; }
+        }
+        double[] px = new double[w], py = new double[h];
+        for (int y = 1; y < h - 1; y++)
+            for (int x = 1; x < w - 1; x++) {
+                px[x] += Math.abs(g[y * w + x + 1] - g[y * w + x - 1]);
+                py[y] += Math.abs(g[(y + 1) * w + x] - g[(y - 1) * w + x]);
+            }
+        java.util.List<int[]> cx = candidates(px, 8), cy = candidates(py, 8);
+        double best = Double.NEGATIVE_INFINITY;
+        int[] pick = null; // x0, y0, sx, sy
+        // a strong guess in one direction, then every start and a near-square spacing in the other
+        for (int[] a : cx) {
+            for (int sy = (int) (a[1] * 0.88); sy <= (int) Math.ceil(a[1] * 1.12); sy++)
+                for (int y0 = 0; y0 + 8 * sy < h; y0 += 1) {
+                    double sc = checker(ii, w, a[0], y0, a[1], sy);
+                    if (sc > best) { best = sc; pick = new int[]{a[0], y0, a[1], sy}; }
+                }
+        }
+        for (int[] b : cy) {
+            for (int sx = (int) (b[1] * 0.88); sx <= (int) Math.ceil(b[1] * 1.12); sx++)
+                for (int x0 = 0; x0 + 8 * sx < w; x0 += 1) {
+                    double sc = checker(ii, w, x0, b[0], sx, b[1]);
+                    if (sc > best) { best = sc; pick = new int[]{x0, b[0], sx, b[1]}; }
+                }
+        }
+        if (pick == null) return null;
+        // fine-tune all four numbers a little
+        boolean moved = true;
+        while (moved) {
+            moved = false;
+            int[][] steps = {{1,0,0,0},{-1,0,0,0},{0,1,0,0},{0,-1,0,0},{0,0,1,0},{0,0,-1,0},{0,0,0,1},{0,0,0,-1}};
+            for (int[] d : steps) {
+                int[] t = {pick[0] + d[0], pick[1] + d[1], pick[2] + d[2], pick[3] + d[3]};
+                if (t[0] < 0 || t[1] < 0 || t[2] < 4 || t[3] < 4 || t[0] + 8 * t[2] >= w || t[1] + 8 * t[3] >= h) continue;
+                double sc = checker(ii, w, t[0], t[1], t[2], t[3]);
+                if (sc > best + 1e-9) { best = sc; pick = t; moved = true; }
+            }
+        }
+        float x0 = pick[0], y0 = pick[1], x1 = pick[0] + 8f * pick[2], y1 = pick[1] + 8f * pick[3];
+        float[] out = new float[]{x0, y0, x1, y0, x1, y1, x0, y1};
+        // tilted photo: let each corner move on its own to fit the board better
+        double q = checkerQuad(ii, w, h, out);
+        for (int step = Math.max(2, pick[2] / 4); step >= 1; step /= 2) {
+            boolean better = true;
+            while (better) {
+                better = false;
+                for (int i = 0; i < 8; i++)
+                    for (int dir = -1; dir <= 1; dir += 2) {
+                        float[] t = out.clone();
+                        t[i] += dir * step;
+                        double sc = checkerQuad(ii, w, h, t);
+                        if (sc > q + 1e-9) { q = sc; out = t; better = true; }
+                    }
+            }
+        }
+        return out;
+    }
+
+    /** Same as checker() but for any four-sided board outline (tilted photos). */
+    private static double checkerQuad(double[] ii, int w, int h, float[] c) {
+        double[] m = new double[64];
+        double total = 0;
+        double[][] rel = {{0.12, 0.12}, {0.88, 0.12}, {0.12, 0.88}, {0.88, 0.88}};
+        for (int r = 0; r < 8; r++)
+            for (int col = 0; col < 8; col++) {
+                double v = 0;
+                for (double[] p : rel) {
+                    double u = (col + p[0]) / 8.0, t = (r + p[1]) / 8.0;
+                    double x = (1 - u) * (1 - t) * c[0] + u * (1 - t) * c[2] + u * t * c[4] + (1 - u) * t * c[6];
+                    double y = (1 - u) * (1 - t) * c[1] + u * (1 - t) * c[3] + u * t * c[5] + (1 - u) * t * c[7];
+                    double cell = Math.hypot(c[2] - c[0], c[3] - c[1]) / 8.0;
+                    int half = Math.max(1, (int) (cell * 0.06));
+                    int bx0 = (int) Math.max(0, Math.min(w - 2, x - half)), by0 = (int) Math.max(0, Math.min(h - 2, y - half));
+                    int bx1 = (int) Math.max(bx0 + 1, Math.min(w, x + half)), by1 = (int) Math.max(by0 + 1, Math.min(h, y + half));
+                    v += box(ii, w, bx0, by0, bx1, by1);
+                }
+                m[r * 8 + col] = v / 4;
+                total += m[r * 8 + col];
+            }
+        double mean = total / 64;
+        double[] rm = new double[8], cm = new double[8];
+        for (int r = 0; r < 8; r++) for (int col = 0; col < 8; col++) { rm[r] += m[r * 8 + col] / 8; cm[col] += m[r * 8 + col] / 8; }
+        double sum = 0, e2 = 0;
+        for (int r = 0; r < 8; r++)
+            for (int col = 0; col < 8; col++) {
+                double e = m[r * 8 + col] - rm[r] - cm[col] + mean;
+                sum += ((r + col) % 2 == 0 ? 1 : -1) * e;
+                e2 += e * e;
+            }
+        double amp = Math.abs(sum) / 64;
+        return Math.abs(sum) / Math.sqrt(64 * e2 + 1e-9) * Math.min(1.0, amp / 12.0);
+    }
+
+    private static double box(double[] ii, int w, int x0, int y0, int x1, int y1) {
+        int W = w + 1;
+        double s = ii[y1 * W + x1] - ii[y0 * W + x1] - ii[y1 * W + x0] + ii[y0 * W + x0];
+        return s / Math.max(1, (x1 - x0) * (y1 - y0));
+    }
+
+    /** How strongly the grid's squares alternate light/dark (patches near each corner of each square). */
+    private static double checker(double[] ii, int w, int x0, int y0, int sx, int sy) {
+        int h = ii.length / (w + 1) - 1;
+        double sum = 0, total = 0;
+        double[] m = new double[64];
+        int ps = Math.max(1, (int) (sx * 0.12)), off = Math.max(1, (int) (sx * 0.06));
+        for (int r = 0; r < 8; r++)
+            for (int c = 0; c < 8; c++) {
+                int ax = x0 + c * sx, ay = y0 + r * sy;
+                double v = 0;
+                int[][] pts = {{ax + off, ay + off}, {ax + sx - off - ps, ay + off}, {ax + off, ay + sy - off - ps}, {ax + sx - off - ps, ay + sy - off - ps}};
+                for (int[] p : pts) {
+                    int bx0 = Math.max(0, Math.min(w - 1, p[0])), by0 = Math.max(0, Math.min(h - 1, p[1]));
+                    int bx1 = Math.max(bx0 + 1, Math.min(w, p[0] + ps)), by1 = Math.max(by0 + 1, Math.min(h, p[1] + ps));
+                    v += box(ii, w, bx0, by0, bx1, by1);
+                }
+                m[r * 8 + c] = v / 4;
+                total += m[r * 8 + c];
+            }
+        // remove what's explained by whole rows or whole columns (lines of text do that);
+        // a chessboard is what's left: light and dark alternating in both directions at once
+        double mean = total / 64;
+        double[] rm = new double[8], cm = new double[8];
+        for (int r = 0; r < 8; r++) for (int c = 0; c < 8; c++) { rm[r] += m[r * 8 + c] / 8; cm[c] += m[r * 8 + c] / 8; }
+        double e2 = 0;
+        for (int r = 0; r < 8; r++)
+            for (int c = 0; c < 8; c++) {
+                double e = m[r * 8 + c] - rm[r] - cm[c] + mean;
+                sum += ((r + c) % 2 == 0 ? 1 : -1) * e;
+                e2 += e * e;
+            }
+        double amp = Math.abs(sum) / 64;
+        double corr = Math.abs(sum) / Math.sqrt(64 * e2 + 1e-9);
+        return corr * Math.min(1.0, amp / 12.0);
+    }
+
+    /** The strongest (start, spacing) choices of 9 evenly spaced edge lines in a profile, best first. */
+    private static java.util.List<int[]> candidates(double[] p, int keep) {
+        int n = p.length;
+        double[] q = new double[n];
+        double mean = 0;
+        for (int i = 0; i < n; i++) {
+            double m = 0;
+            for (int d = -2; d <= 2; d++) { int k = i + d; if (k >= 0 && k < n) m = Math.max(m, p[k]); }
+            q[i] = m;
+            mean += p[i];
+        }
+        mean /= n;
+        java.util.List<double[]> all = new java.util.ArrayList<>();
+        int minP = Math.max(6, n / 40), maxP = n / 8;
+        for (int sp = minP; sp <= maxP; sp++) {
+            double bestSc = Double.NEGATIVE_INFINITY; int bestSt = -1;
+            for (int st = 0; st + 8 * sp < n; st++) {
+                double sc = 0;
+                for (int k = 0; k <= 8; k++) sc += q[st + k * sp];
+                if (sc > bestSc) { bestSc = sc; bestSt = st; }
+            }
+            if (bestSt >= 0) all.add(new double[]{bestSt, sp, bestSc - 9 * mean});
+            // also keep a second, well separated start for this spacing
+            double sc2 = Double.NEGATIVE_INFINITY; int st2 = -1;
+            for (int st = 0; st + 8 * sp < n; st++) {
+                if (Math.abs(st - bestSt) < sp * 2) continue;
+                double sc = 0;
+                for (int k = 0; k <= 8; k++) sc += q[st + k * sp];
+                if (sc > sc2) { sc2 = sc; st2 = st; }
+            }
+            if (st2 >= 0) all.add(new double[]{st2, sp, sc2 - 9 * mean});
+        }
+        all.sort((a, b) -> Double.compare(b[2], a[2]));
+        java.util.List<int[]> out = new java.util.ArrayList<>();
+        for (double[] a : all) { out.add(new int[]{(int) a[0], (int) a[1]}); if (out.size() >= keep) break; }
+        return out;
+    }
 }
