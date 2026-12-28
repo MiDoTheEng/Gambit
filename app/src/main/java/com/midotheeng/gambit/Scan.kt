@@ -96,6 +96,19 @@ object Scan {
         K Q R B N P for White pieces, k q r b n p for Black pieces, and . for an empty square.
     """.trimIndent()
 
+    private var reader: com.midotheeng.gambit.chess.SquareReader? = null
+
+    /**
+     * Reads the board on the device, no key and no internet: [corners] are the board's four corners in the
+     * photo (top-left, top-right, bottom-right, bottom-left), White assumed at the bottom.
+     */
+    fun readOffline(ctx: Context, bmp: Bitmap, corners: FloatArray): IntArray {
+        val r = reader ?: ctx.assets.open("squares.bin").use { com.midotheeng.gambit.chess.SquareReader(it) }.also { reader = it }
+        val px = IntArray(bmp.width * bmp.height)
+        bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+        return r.readBoard(px, bmp.width, bmp.height, corners)
+    }
+
     /** Sends the photo to Gemini and returns the board it read (index 0 = a1 … 63 = h8). */
     fun read(bmp: Bitmap): ScanResult {
         val key = Store.geminiKey

@@ -75,7 +75,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private enum class SS { HOME, READING, EDIT, SOLVE }
+private enum class SS { HOME, FRAME, READING, EDIT, SOLVE }
 
 /** Photo → position → puzzle. */
 @Composable
@@ -92,18 +92,48 @@ fun ScanScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
     var solveFen by remember { mutableStateOf("") }
     var key by remember { mutableStateOf(Store.geminiKey) }
 
+    // the board's corners in the photo (top-left, top-right, bottom-right, bottom-left), in photo pixels
+    val corners = remember { mutableStateListOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f) }
+
     fun readPhoto(uri: Uri) {
         stage = SS.READING; err = ""
         scope.launch {
             runCatching {
                 val bmp = withContext(Dispatchers.IO) { Scan.loadImage(ctx, uri) }
                 photo = bmp
+                val iw = bmp.width * 0.04f; val ih = bmp.height * 0.04f
+                listOf(iw, ih, bmp.width - iw, ih, bmp.width - iw, bmp.height - ih, iw, bmp.height - ih).forEachIndexed { i, v -> corners[i] = v }
+                stage = SS.FRAME
+            }.onFailure { err = it.message ?: ""; stage = SS.HOME }
+        }
+    }
+
+    /** On the device: straighten the board from the corners and read every square. */
+    fun readOffline() {
+        val bmp = photo ?: return
+        stage = SS.READING; err = ""
+        scope.launch {
+            runCatching {
+                val b = withContext(Dispatchers.Default) { Scan.readOffline(ctx, bmp, corners.toFloatArray()) }
+                for (i in 0 until 64) board[i] = b[i]
+                sideKnown = false; whiteToMove = true
+                stage = SS.EDIT
+            }.onFailure { err = it.message ?: ""; stage = SS.FRAME }
+        }
+    }
+
+    /** Optional, for photos of real 3D boards: Gemini with the user's own key. */
+    fun readWithGemini() {
+        val bmp = photo ?: return
+        stage = SS.READING; err = ""
+        scope.launch {
+            runCatching {
                 val r = withContext(Dispatchers.IO) { Scan.read(bmp) }
                 for (i in 0 until 64) board[i] = r.board[i]
                 sideKnown = r.whiteToMove != null
                 whiteToMove = r.whiteToMove ?: true
                 stage = SS.EDIT
-            }.onFailure { err = it.message ?: ""; stage = if (photo != null) SS.EDIT else SS.HOME }
+            }.onFailure { err = it.message ?: ""; stage = SS.FRAME }
         }
     }
 
@@ -129,12 +159,7 @@ fun ScanScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
                         "Photograph any position, a book diagram or a real board. The app reads the pieces, you fix any mistakes, then solve it as a puzzle while the engine checks your moves.",
                     ))
                     Small(t("صوّر الرقعة من فوق ومستقيمة، وخليها مالية الصورة.", "Shoot the board straight from above and fill the frame with it."))
-                    if (Store.geminiKey.isBlank()) {
-                        Small(t("قراءة الصورة محتاجة مفتاح Gemini بتاعك (نفس اللي في أبلكيشناتك التانية). طلب واحد لكل صورة.", "Reading photos needs your Gemini API key (the same as in your other apps). One request per photo."), Gold)
-                        OutlinedTextField(key, { key = it.trim() }, label = { Text(t("مفتاح Gemini", "Gemini key")) }, singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-                        GoldButton(t("احفظ المفتاح", "Save key"), Modifier.fillMaxWidth()) { Store.geminiKey = key }
-                    } else {
+                    run {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             GoldButton(t("📷 صوّر", "📷 Camera"), Modifier.weight(1f)) { camera.launch(shotUri) }
                             GhostButton(t("🖼 من الصور", "🖼 Gallery"), Modifier.weight(1f)) { gallery.launch("image/*") }
@@ -146,6 +171,17 @@ fun ScanScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
                         }
                     }
                     if (err.isNotBlank()) Small(err, Bad)
+                }
+                // optional: Gemini for photos of real 3D boards
+                Panel {
+                    H2(t("رقعة حقيقية (اختياري)", "Real 3D board (optional)"))
+                    Small(t(
+                        "رسومات الكتب بتتقري على الجهاز من غير نت ولا مفتاح. للرقع الحقيقية المجسّمة تقدر تحط مفتاح Gemini بتاعك، وهيظهرلك زرار تاني بعد التصوير.",
+                        "Book diagrams are read on the device, no internet and no key. For photos of real 3D boards you can add your Gemini key and a second button appears after the photo.",
+                    ))
+                    OutlinedTextField(key, { key = it.trim() }, label = { Text(t("مفتاح Gemini (اختياري)", "Gemini key (optional)")) }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                    if (key != Store.geminiKey) GhostButton(t("احفظ المفتاح", "Save key"), Modifier.fillMaxWidth()) { Store.geminiKey = key }
                 }
                 if (Scan.saved.isNotEmpty()) Panel {
                     H2(t("أوضاعك المتصوّرة", "Your scanned positions"))
@@ -160,9 +196,23 @@ fun ScanScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
                 }
             }
 
+            SS.FRAME -> {
+                Panel {
+                    H2(t("حدّد الرقعة", "Frame the board"))
+                    Small(t("اسحب النقط الأربعة على أركان الرقعة (من غير الأرقام والحروف اللي حواليها). الخطوط لازم تيجي على المربعات.", "Drag the four dots onto the board's corners (inside the coordinates). The grid lines should sit on the squares."))
+                }
+                photo?.let { CornerPicker(it, corners) }
+                if (err.isNotBlank()) Small(err, Bad)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GhostButton(t("صورة تانية", "Another photo"), Modifier.weight(1f)) { stage = SS.HOME }
+                    GoldButton(t("اقرا الرقعة", "Read the board"), Modifier.weight(1f)) { readOffline() }
+                }
+                if (Store.geminiKey.isNotBlank()) GhostButton(t("رقعة حقيقية؟ اقراها بـ Gemini", "Real board? Read it with Gemini"), Modifier.fillMaxWidth()) { readWithGemini() }
+            }
+
             SS.READING -> Panel {
                 photo?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().height(220.dp)) }
-                Small(t("بقرا الوضع من الصورة…", "Reading the position from the photo…"), Gold)
+                Small(t("بقرا الوضع…", "Reading the position…"), Gold)
                 Bar(0.5f)
             }
 
@@ -206,6 +256,10 @@ fun ScanScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
                         FilterChip(!whiteToMove, { whiteToMove = false }, { Text(t("⚫ الأسود", "⚫ Black")) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White))
                     }
+                }
+                GhostButton(t("⇅ الأسود كان تحت في الصورة؟ اقلب الرقعة", "⇅ Black at the bottom of the photo? Flip the board"), Modifier.fillMaxWidth()) {
+                    val flipped = board.toIntArray().reversedArray()
+                    for (i in 0 until 64) board[i] = flipped[i]
                 }
                 val b = board.toIntArray()
                 val problem = Scan.problem(b, whiteToMove)
@@ -351,6 +405,58 @@ private fun ScanSolver(fen: String, onDone: () -> Unit) {
             H2(if (missed) t("خلصت ✓ (بعد محاولة)", "Done ✓ (after a retry)") else t("حليته ✓", "Solved ✓"), Good)
             best?.let { b -> Small(t("تقييم المحرك للوضع الأول: ", "Engine's view of the start: ") + pawns(if (solverWhite) b.cp() else -b.cp())) }
             GoldButton(t("صوّر وضع تاني", "Scan another"), Modifier.fillMaxWidth(), onClick = onDone)
+        }
+    }
+}
+
+
+/** The photo with four draggable corners and the 8x8 grid drawn between them. */
+@Composable
+private fun CornerPicker(bmp: Bitmap, corners: androidx.compose.runtime.snapshots.SnapshotStateList<Float>) {
+    val image = remember(bmp) { bmp.asImageBitmap() }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(bmp.width.toFloat() / bmp.height)) {
+            Image(image, null, Modifier.fillMaxSize())
+            var active by remember { mutableIntStateOf(-1) }
+            androidx.compose.foundation.Canvas(
+                Modifier.fillMaxSize().pointerInput(bmp) {
+                    val sx = bmp.width / size.width.toFloat()
+                    val sy = bmp.height / size.height.toFloat()
+                    androidx.compose.foundation.gestures.detectDragGestures(
+                        onDragStart = { o ->
+                            active = (0 until 4).minByOrNull { i ->
+                                val dx = corners[2 * i] / sx - o.x; val dy = corners[2 * i + 1] / sy - o.y; dx * dx + dy * dy
+                            } ?: -1
+                        },
+                        onDragEnd = { active = -1 },
+                    ) { change, drag ->
+                        change.consume()
+                        if (active >= 0) {
+                            corners[2 * active] = (corners[2 * active] + drag.x * sx).coerceIn(0f, bmp.width.toFloat())
+                            corners[2 * active + 1] = (corners[2 * active + 1] + drag.y * sy).coerceIn(0f, bmp.height.toFloat())
+                        }
+                    }
+                }
+            ) {
+                val sx = size.width / bmp.width; val sy = size.height / bmp.height
+                fun pt(u: Float, v: Float): androidx.compose.ui.geometry.Offset {
+                    // bilinear between the corners: close enough for the guide lines
+                    val x = (1 - u) * (1 - v) * corners[0] + u * (1 - v) * corners[2] + u * v * corners[4] + (1 - u) * v * corners[6]
+                    val y = (1 - u) * (1 - v) * corners[1] + u * (1 - v) * corners[3] + u * v * corners[5] + (1 - u) * v * corners[7]
+                    return androidx.compose.ui.geometry.Offset(x * sx, y * sy)
+                }
+                val line = Color(0xCCE53935)
+                for (i in 0..8) {
+                    val f = i / 8f
+                    drawLine(line, pt(f, 0f), pt(f, 1f), strokeWidth = if (i == 0 || i == 8) 4f else 2f)
+                    drawLine(line, pt(0f, f), pt(1f, f), strokeWidth = if (i == 0 || i == 8) 4f else 2f)
+                }
+                for (i in 0 until 4) {
+                    val c = androidx.compose.ui.geometry.Offset(corners[2 * i] * sx, corners[2 * i + 1] * sy)
+                    drawCircle(Color.White, 22f, c)
+                    drawCircle(Color(0xFFE53935), 16f, c)
+                }
+            }
         }
     }
 }
