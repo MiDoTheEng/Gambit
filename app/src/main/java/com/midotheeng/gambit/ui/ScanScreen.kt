@@ -79,7 +79,7 @@ private enum class SS { HOME, READING, EDIT, SOLVE }
 
 /** Photo → position → puzzle. */
 @Composable
-fun ScanScreen(modifier: Modifier, onBack: () -> Unit) {
+fun ScanScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     Store.rev.intValue
     val scope = rememberCoroutineScope()
@@ -118,7 +118,7 @@ fun ScanScreen(modifier: Modifier, onBack: () -> Unit) {
     ) {
         RowSpaced {
             H1(t("📷 صوّر وضع", "📷 Scan a position"))
-            TextButton({ if (stage == SS.HOME) onBack() else stage = SS.HOME }) { Text(t("رجوع", "Back"), color = Muted) }
+            if (stage != SS.HOME || onBack != null) TextButton({ if (stage == SS.HOME) onBack?.invoke() else stage = SS.HOME }) { Text(t("رجوع", "Back"), color = Muted) }
         }
 
         when (stage) {

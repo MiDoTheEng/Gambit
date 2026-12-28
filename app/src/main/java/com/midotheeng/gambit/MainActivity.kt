@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
@@ -162,6 +163,7 @@ fun App() {
         t("المنهج", "Course") to Icons.AutoMirrored.Filled.List,
         t("تقدّمي", "Progress") to Icons.Filled.CheckCircle,
         t("ألغاز", "Puzzles") to Icons.Filled.DateRange,
+        t("صوّر", "Scan") to Icons.Filled.Search,
     )
     Scaffold(
         containerColor = Color.Black,
@@ -172,7 +174,8 @@ fun App() {
                         selected = tab == i,
                         onClick = { tab = i; line = null; game = null; wood = false; scan = false },
                         icon = { Icon(icon, null) },
-                        label = { Text(label) },
+                        label = { Text(label, maxLines = 1) },
+                        alwaysShowLabel = false, // 7 tabs: only the selected one shows its name
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = Color.White, indicatorColor = Gold,
                             selectedTextColor = Gold, unselectedIconColor = Muted, unselectedTextColor = Muted,
@@ -210,7 +213,8 @@ fun App() {
                 2 -> TacticsScreen(m, theme, onTheme = { theme = it }, openWood = { tab = 5 })
                 3 -> CourseScreen(narrow, goTactics = { th -> theme = th; tab = 2 }, openLine = openLine)
                 4 -> ProgressScreen(narrow, openGame)
-                else -> WoodScreen(narrow, openScan = { scan = true })
+                5 -> WoodScreen(narrow, openScan = { tab = 6 })
+                else -> ScanScreen(narrow)
             } }
         }
     }
