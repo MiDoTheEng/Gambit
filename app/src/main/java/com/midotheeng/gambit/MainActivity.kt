@@ -49,6 +49,7 @@ import com.midotheeng.gambit.ui.ReviewScreen
 import com.midotheeng.gambit.ui.TacticsScreen
 import com.midotheeng.gambit.ui.TodayScreen
 import com.midotheeng.gambit.ui.WoodScreen
+import com.midotheeng.gambit.ui.ScanScreen
 
 val Gold = Color(0xFFE53935) // accent: red
 val Card = Color(0xFF151515)
@@ -141,7 +142,10 @@ fun App() {
     var gamePly by rememberSaveable { mutableIntStateOf(0) }
     val openGame: (String, Int) -> Unit = { id, ply -> game = id; gamePly = ply }
     var wood by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = line != null || game != null || wood) { if (game != null) game = null else if (wood) wood = false else line = null }
+    var scan by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = line != null || game != null || wood || scan) {
+        if (game != null) game = null else if (scan) scan = false else if (wood) wood = false else line = null
+    }
     var shown by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(showToday.intValue) {
         if (showToday.intValue > shown) { game = null; line = null; tab = 0 }
@@ -166,7 +170,7 @@ fun App() {
                 tabs.forEachIndexed { i, (label, icon) ->
                     NavigationBarItem(
                         selected = tab == i,
-                        onClick = { tab = i; line = null; game = null; wood = false },
+                        onClick = { tab = i; line = null; game = null; wood = false; scan = false },
                         icon = { Icon(icon, null) },
                         label = { Text(label) },
                         colors = NavigationBarItemDefaults.colors(
@@ -182,6 +186,10 @@ fun App() {
         val g = game
         if (g != null) {
             saved.SaveableStateProvider("game:$g") { GameScreen(m, g, gamePly, onBack = { game = null }) }
+            return@Scaffold
+        }
+        if (scan) {
+            saved.SaveableStateProvider("scan") { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { ScanScreen(m, onBack = { scan = false }) } }
             return@Scaffold
         }
         if (wood) {
@@ -202,7 +210,7 @@ fun App() {
                 2 -> TacticsScreen(m, theme, onTheme = { theme = it }, openWood = { tab = 5 })
                 3 -> CourseScreen(narrow, goTactics = { th -> theme = th; tab = 2 }, openLine = openLine)
                 4 -> ProgressScreen(narrow, openGame)
-                else -> WoodScreen(narrow)
+                else -> WoodScreen(narrow, openScan = { scan = true })
             } }
         }
     }

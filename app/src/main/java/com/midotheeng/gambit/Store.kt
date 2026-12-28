@@ -137,6 +137,7 @@ object Store {
         Openings.init(ctx)
         Puzzles.init(dir)
         Woodpecker.init(dir)
+        Scan.init(dir)
     }
 
     private val prefs get() = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -154,6 +155,9 @@ object Store {
         get() = prefs.getString("deviceId", null) ?: java.util.UUID.randomUUID().toString().also {
             prefs.edit().putString("deviceId", it).apply()
         }
+    var geminiKey: String
+        get() = prefs.getString("geminiKey", "") ?: ""
+        set(v) { prefs.edit().putString("geminiKey", v.trim()).apply(); bump() }
     var ghToken: String
         get() = prefs.getString("ghToken", "") ?: ""
         set(v) { prefs.edit().putString("ghToken", v.trim()).apply(); bump() }

@@ -52,7 +52,7 @@ private enum class WS { SOLVING, WRONG, SHOWN, DONE }
 
 /** The Woodpecker Method: one fixed set, solved in cycles until the patterns are automatic. No timers. */
 @Composable
-fun WoodScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
+fun WoodScreen(modifier: Modifier, onBack: (() -> Unit)? = null, openScan: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     Store.rev.intValue
     val scope = rememberCoroutineScope()
@@ -85,6 +85,7 @@ fun WoodScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
             H1(t("ألغاز نقّار الخشب", "Woodpecker puzzles"))
             if (onBack != null) TextButton(onBack) { Text(t("رجوع", "Back"), color = Muted) }
         }
+        if (openScan != null) GoldButton(t("📷 صوّر وضع وحلّه كلغز", "📷 Scan a position and solve it"), Modifier.fillMaxWidth(), onClick = openScan)
 
         // today's share of the cycle
         Panel {
