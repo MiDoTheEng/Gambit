@@ -8,6 +8,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -422,7 +423,7 @@ private fun CornerPicker(bmp: Bitmap, corners: androidx.compose.runtime.snapshot
                 Modifier.fillMaxSize().pointerInput(bmp) {
                     val sx = bmp.width / size.width.toFloat()
                     val sy = bmp.height / size.height.toFloat()
-                    androidx.compose.foundation.gestures.detectDragGestures(
+                    detectDragGestures(
                         onDragStart = { o ->
                             active = (0 until 4).minByOrNull { i ->
                                 val dx = corners[2 * i] / sx - o.x; val dy = corners[2 * i + 1] / sy - o.y; dx * dx + dy * dy
