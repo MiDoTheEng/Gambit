@@ -7,14 +7,27 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.midotheeng.gambit.ui.Smooth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -146,19 +159,23 @@ fun App() {
         modifier = Modifier.drawBehind { pageLight(Skin.now) },
         containerColor = Color.Transparent,
         bottomBar = {
-            NavigationBar(containerColor = Card) {
+            // Seven tabs: each gets an equal share, so the lit one always fits inside the screen.
+            Row(Modifier.fillMaxWidth().background(Card).navigationBarsPadding().padding(horizontal = 6.dp, vertical = 8.dp)) {
                 tabs.forEachIndexed { i, (label, icon) ->
-                    NavigationBarItem(
-                        selected = tab == i,
-                        onClick = { tab = i; line = null; game = null; wood = false; scan = false },
-                        icon = { Icon(painterResource(icon), label) },
-                        label = { Text(label, maxLines = 1) },
-                        alwaysShowLabel = false, // 7 tabs: only the selected one shows its name
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = OnGold, indicatorColor = Gold,
-                            selectedTextColor = Gold, unselectedIconColor = Muted, unselectedTextColor = Muted,
-                        ),
-                    )
+                    val on = tab == i
+                    val glow by animateFloatAsState(if (on) 1f else 0f, tween(260, easing = Smooth), label = "tab")
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
+                            .selectable(on, role = Role.Tab) { tab = i; line = null; game = null; wood = false; scan = false }
+                            .padding(vertical = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            Modifier.width(46.dp).height(36.dp).clip(RoundedCornerShape(18.dp)).drawBehind { drawRect(accent, alpha = glow) },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(painterResource(icon), label, tint = if (on) OnGold else Muted) }
+                        Text(if (on) label else "", maxLines = 1, fontSize = 11.sp, color = Gold, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         },
