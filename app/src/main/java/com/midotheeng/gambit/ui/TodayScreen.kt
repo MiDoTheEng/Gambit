@@ -1,7 +1,32 @@
 package com.midotheeng.gambit.ui
 
 import com.midotheeng.gambit.t
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
+import com.midotheeng.gambit.ColoursSheet
+import com.midotheeng.gambit.Plan
+import com.midotheeng.gambit.R
+import com.midotheeng.gambit.Skin
+import com.midotheeng.gambit.accent
+import com.midotheeng.gambit.heroLight
+import com.midotheeng.gambit.today
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,10 +36,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -47,6 +69,7 @@ fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () ->
     val ctx = LocalContext.current
     Store.rev.intValue
     var settings by remember { mutableStateOf(false) }
+    var colours by remember { mutableStateOf(false) }
     val infos by WorkManager.getInstance(ctx).getWorkInfosForUniqueWorkFlow(SyncWorker.MANUAL)
         .collectAsState(initial = emptyList())
     val running = infos.firstOrNull { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
@@ -62,18 +85,7 @@ fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () ->
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        RowSpaced {
-            Column {
-                H1("Gambit")
-                Small(t("يوم بيوم، من أخطاءك انت", "Day by day, from your own mistakes"))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("🔥 $streak", fontSize = 22.sp, color = Gold, fontWeight = FontWeight.Bold)
-                IconButton({ settings = true }) { Icon(Icons.Filled.Settings, null, tint = Muted) }
-            }
-        }
-
-        Small(t("أطول سلسلة: ${Store.bestStreak} يوم • اليوم بيتحسب لما تخلّص التكتيك وكل المراجعات", "Best streak: ${Store.bestStreak} days • a day counts when tactics and all reviews are done"))
+        TodayHero(streak, onColours = { colours = true }, onSettings = { settings = true })
 
         PlanPanel(goTactics, openLine)
 
@@ -168,4 +180,66 @@ fun TodayScreen(modifier: Modifier, goTactics: (String) -> Unit, goReview: () ->
     }
 
     if (settings) SettingsDialog { settings = false }
+    if (colours) ColoursSheet { colours = false }
 }
+
+/** The glowing card: today's plan as a ring, the streak, and the two puzzle counts. */
+@Composable
+private fun TodayHero(streak: Int, onColours: () -> Unit, onSettings: () -> Unit) {
+    val day = today()
+    val steps = Plan.steps(day)
+    val done = steps.filter { Plan.done(it.id, day) }.sumOf { it.minutes }
+    val total = steps.sumOf { it.minutes }.coerceAtLeast(1)
+    // Fills from empty when the screen opens, then glides whenever a part is ticked.
+    var filled by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { filled = true }
+    val sweep = animateFloatAsState(if (filled) (done / total.toFloat()).coerceIn(0f, 1f) else 0f, tween(1100, easing = Smooth), label = "ring")
+    val soft = Color.White.copy(alpha = 0.82f)
+    val shape = RoundedCornerShape(34.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).drawBehind { heroLight(Skin.now) }
+            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.04f))), shape).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Gambit", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text(t("يوم بيوم، من أخطاءك انت", "Day by day, from your own mistakes"), fontSize = 14.sp, color = soft)
+            }
+            GlassButton(R.drawable.i_palette, t("الألوان", "Colours"), onColours)
+            Spacer(Modifier.width(10.dp))
+            GlassButton(R.drawable.i_settings_2, t("الإعدادات", "Settings"), onSettings)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Box(Modifier.size(136.dp), Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = 13.dp.toPx()
+                    val box = Size(size.width - w, size.height - w)
+                    val at = Offset(w / 2, w / 2)
+                    drawArc(Color.White.copy(alpha = 0.14f), 0f, 360f, false, at, box, style = Stroke(w))
+                    if (sweep.value > 0.002f) drawArc(accent, -90f, 360f * sweep.value, false, at, box, style = Stroke(w, cap = StrokeCap.Round))
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    RollingText("$done", done.toDouble(), 34.sp, Color.White, FontWeight.ExtraBold)
+                    Text(t("من $total دقيقة", "of $total min"), fontSize = 12.sp, color = soft)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.i_flame), null, Modifier.size(26.dp), tint = Gold)
+                    Spacer(Modifier.width(6.dp))
+                    RollingText("$streak", streak.toDouble(), 34.sp, Color.White, FontWeight.ExtraBold)
+                }
+                Text(t("يوم ورا بعض", if (streak == 1) "day in a row" else "days in a row"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(t("أطول سلسلة: ${Store.bestStreak}", "Best: ${Store.bestStreak}"), color = soft, fontSize = 13.sp)
+            }
+        }
+        Text(t("اليوم بيتحسب لما تخلّص التكتيك وكل المراجعات", "A day counts when tactics and all reviews are done"), fontSize = 13.sp, color = soft)
+    }
+}
+
+@Composable
+private fun GlassButton(icon: Int, says: String, onClick: () -> Unit) =
+    Box(Modifier.size(46.dp).tappable(CircleShape, Color.White.copy(alpha = 0.15f), onClick), Alignment.Center) {
+        Icon(painterResource(icon), says, Modifier.size(20.dp), tint = Color.White)
+    }

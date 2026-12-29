@@ -102,7 +102,7 @@ fun PlanPanel(goTactics: (String) -> Unit, openLine: (String, Boolean) -> Unit) 
         }
         Bar(doneMin / total.toFloat(), if (doneMin >= total) Good else Gold)
         steps.forEachIndexed { i, s ->
-            if (i > 0) HorizontalDivider(color = Color(0xFF2A2A2A), modifier = Modifier.padding(vertical = 4.dp))
+            if (i > 0) HorizontalDivider(color = com.midotheeng.gambit.Line, modifier = Modifier.padding(vertical = 4.dp))
             StepRow(s, day, left) {
                 val lesson = Course.current()
                 when (s.id) {
@@ -214,7 +214,7 @@ private fun NoteDialog(onClose: () -> Unit) {
     var type by rememberSaveable { mutableStateOf("tactic") }
     AlertDialog(
         onDismissRequest = onClose,
-        containerColor = Color(0xFF151515),
+        containerColor = com.midotheeng.gambit.Card,
         title = { Text(t("حلّل الدور بنفسك", "Your own analysis")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -224,7 +224,7 @@ private fun NoteDialog(onClose: () -> Unit) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Plan.noteTypes.forEach { (k, n) ->
                         FilterChip(type == k, { type = k }, { Text(n) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White))
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = com.midotheeng.gambit.OnGold))
                     }
                 }
             }

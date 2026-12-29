@@ -247,13 +247,13 @@ fun ScanScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
                                 row.forEach { p ->
                                     Box(
                                         Modifier.size(46.dp).clip(RoundedCornerShape(8.dp))
-                                            .background(if (tool == p) Gold else Color(0xFF222222))
+                                            .background(if (tool == p) Gold else com.midotheeng.gambit.Field)
                                             .clickable { tool = p },
                                         contentAlignment = Alignment.Center,
                                     ) { Image(painterResource(pieceRes(p)), null, Modifier.size(38.dp)) }
                                 }
                                 if (row.first() > 0) Box(
-                                    Modifier.size(46.dp).clip(RoundedCornerShape(8.dp)).background(if (tool == 0) Gold else Color(0xFF222222)).clickable { tool = 0 },
+                                    Modifier.size(46.dp).clip(RoundedCornerShape(8.dp)).background(if (tool == 0) Gold else com.midotheeng.gambit.Field).clickable { tool = 0 },
                                     contentAlignment = Alignment.Center,
                                 ) { Text("⌫", color = Color.White, fontSize = 20.sp) }
                             }
@@ -264,9 +264,9 @@ fun ScanScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
                     Small(if (sideKnown) t("الدور (من الصورة):", "To move (read from the photo):") else t("مين عليه الدور؟", "Who is to move?"), if (sideKnown) Muted else Gold)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         FilterChip(whiteToMove, { whiteToMove = true }, { Text(t("⚪ الأبيض", "⚪ White")) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White))
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = com.midotheeng.gambit.OnGold))
                         FilterChip(!whiteToMove, { whiteToMove = false }, { Text(t("⚫ الأسود", "⚫ Black")) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White))
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = com.midotheeng.gambit.OnGold))
                     }
                 }
                 if (photo != null) GhostButton(t("القطع مش مظبوطة؟ ظبّط أركان الرقعة", "Pieces wrong? Adjust the board corners"), Modifier.fillMaxWidth()) { stage = SS.FRAME; err = "" }

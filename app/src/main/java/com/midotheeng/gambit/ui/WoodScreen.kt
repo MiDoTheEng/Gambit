@@ -102,7 +102,7 @@ fun WoodScreen(modifier: Modifier, onBack: (() -> Unit)? = null, openScan: (() -
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(10, 20, 30, 50).forEach { n ->
                     FilterChip(goal == n, { Woodpecker.setGoal(n) }, { Text(t("$n في اليوم", "$n / day")) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White))
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = com.midotheeng.gambit.OnGold))
                 }
             }
             // how long the current cycle takes at this pace
@@ -128,7 +128,7 @@ fun WoodScreen(modifier: Modifier, onBack: (() -> Unit)? = null, openScan: (() -
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(150, 300, 600).forEach { n ->
                         FilterChip(size == n, { size = n }, { Text("$n") },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White))
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = com.midotheeng.gambit.OnGold))
                     }
                 }
                 if (building >= 0f) {
@@ -282,7 +282,7 @@ private fun BookCompanion() {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 Woodpecker.bookParts.forEach { (k, f, to) ->
                     FilterChip(part == k, { part = k }, { Text("${Woodpecker.partName(k)} $f–$to") },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White))
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = com.midotheeng.gambit.OnGold))
                 }
             }
             val (_, f, to) = Woodpecker.bookParts.first { it.first == part }

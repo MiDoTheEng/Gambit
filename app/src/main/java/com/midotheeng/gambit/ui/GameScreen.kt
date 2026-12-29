@@ -268,7 +268,7 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
     val coachCard: @Composable () -> Unit = {
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                .background(if (cls != null) classColor(cls).copy(alpha = 0.16f) else Color(0xFF151515))
+                .background(if (cls != null) classColor(cls).copy(alpha = 0.16f) else com.midotheeng.gambit.Card)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -346,7 +346,7 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
     val graph: @Composable () -> Unit = {
         if (a != null && n > 1) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Canvas(
-                Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF151515))
+                Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(10.dp)).background(com.midotheeng.gambit.Card)
                     .pointerInput(n) {
                         detectTapGestures { o -> ply = ((o.x / size.width) * n).toInt().coerceIn(0, n); showBest = false }
                     }
@@ -393,7 +393,7 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(6.dp))
-                                                .background(if (i == ply - 1) Color(0xFF3A1416) else Color.Transparent)
+                                                .background(if (i == ply - 1) com.midotheeng.gambit.Gold.copy(alpha = 0.28f) else Color.Transparent)
                                                 .clickable { ply = i + 1; showBest = false }
                                                 .padding(horizontal = 6.dp, vertical = 4.dp),
                                         ) {
@@ -426,7 +426,7 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
                 listOf(1500 to t("بطيء", "Slow"), 900 to t("عادي", "Normal"), 500 to t("سريع", "Fast")).forEach { (ms, name) ->
                     androidx.compose.material3.FilterChip(
                         gifSpeed == ms, { gifSpeed = ms }, { Text(name) },
-                        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White),
+                        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = com.midotheeng.gambit.OnGold),
                     )
                 }
             }
@@ -493,10 +493,10 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
                         summary(); info(); graph(); table(); movesList(); export()
                     }
                     if (scroll.value > coachBottom) {
-                        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Color.Black).padding(horizontal = 12.dp, vertical = 6.dp)) { coachCard() }
+                        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(com.midotheeng.gambit.Page).padding(horizontal = 12.dp, vertical = 6.dp)) { coachCard() }
                     }
                 }
-                Box(Modifier.fillMaxWidth().background(Color(0xFF0A0A0A)).padding(horizontal = 12.dp, vertical = 8.dp)) { controls() }
+                Box(Modifier.fillMaxWidth().background(com.midotheeng.gambit.Card).padding(horizontal = 12.dp, vertical = 8.dp)) { controls() }
             }
         }
     }
@@ -510,7 +510,7 @@ fun ImportPgnDialog(onClose: () -> Unit, onImported: (String) -> Unit) {
     var err by remember { mutableStateOf("") }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onClose,
-        containerColor = Color(0xFF151515),
+        containerColor = com.midotheeng.gambit.Card,
         title = { Text(t("حلّل ماتش من PGN", "Analyse a game from PGN")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -523,7 +523,7 @@ fun ImportPgnDialog(onClose: () -> Unit, onImported: (String) -> Unit) {
                     listOf(null to t("حسب اسمي", "By my name"), true to t("أبيض", "White"), false to t("أسود", "Black")).forEach { (k, n) ->
                         androidx.compose.material3.FilterChip(
                             side == k, { side = k }, { Text(n) },
-                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White),
+                            colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = com.midotheeng.gambit.OnGold),
                         )
                     }
                 }

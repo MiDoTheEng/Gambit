@@ -283,7 +283,7 @@ private fun RatingChart(points: List<Int>) {
                     val y = size.height * (1f - (v - lo).toFloat() / (hi - lo))
                     if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
-                drawLine(Color(0xFF2A2A2A), Offset(0f, size.height), Offset(size.width, size.height), 2f)
+                drawLine(com.midotheeng.gambit.Line, Offset(0f, size.height), Offset(size.width, size.height), 2f)
                 drawPath(path, Gold, style = Stroke(width = 5f))
             }
         }
@@ -309,14 +309,14 @@ fun SettingsDialog(onClose: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onClose,
-        containerColor = Color(0xFF151515),
+        containerColor = com.midotheeng.gambit.Card,
         title = { Text(t("الإعدادات", "Settings")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("ar" to "العربية", "en" to "English").forEach { (k, n) ->
                         FilterChip(lang == k, { lang = k }, { Text(n) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White))
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = com.midotheeng.gambit.OnGold))
                     }
                 }
                 RowSpaced {
@@ -326,7 +326,7 @@ fun SettingsDialog(onClose: () -> Unit) {
                             android.app.TimePickerDialog(ctx, { _, h, m -> remindAt = h * 60 + m }, remindAt / 60, remindAt % 60, true).show()
                         }, enabled = remind) { Text(t("الساعة ${clock(remindAt)} • غيّر", "At ${clock(remindAt)} • change"), color = if (remind) Gold else Muted) }
                     }
-                    Switch(remind, { remind = it }, colors = SwitchDefaults.colors(checkedTrackColor = Gold, checkedThumbColor = Color.White))
+                    Switch(remind, { remind = it }, colors = SwitchDefaults.colors(checkedTrackColor = Gold, checkedThumbColor = com.midotheeng.gambit.OnGold))
                 }
                 OutlinedTextField(li, { li = it }, label = { Text(t("اسمك على Lichess", "Lichess username")) }, singleLine = true)
                 OutlinedTextField(cc, { cc = it }, label = { Text(t("اسمك على Chess.com", "Chess.com username")) }, singleLine = true)
@@ -339,14 +339,14 @@ fun SettingsDialog(onClose: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("easier" to t("أسهل", "Easier"), "normal" to t("عادي", "Normal"), "harder" to t("أصعب", "Harder")).forEach { (k, n) ->
                         FilterChip(diff == k, { diff = k }, { Text(n) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White))
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = com.midotheeng.gambit.OnGold))
                     }
                 }
                 Small(t("دقة التحليل (أدق = بطارية أكتر)", "Analysis depth (deeper = more battery)"))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(100 to t("سريع", "Fast"), 150 to t("عادي", "Normal"), 300 to t("دقيق", "Deep")).forEach { (k, n) ->
                         FilterChip(strength == k, { strength = k }, { Text(n) },
-                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White))
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = com.midotheeng.gambit.OnGold))
                     }
                 }
                 // ---- progress on all devices ----
@@ -373,7 +373,7 @@ fun SettingsDialog(onClose: () -> Unit) {
                         Text(t("مزامنة تلقائية", "Auto sync"))
                         Small(t("مرة في اليوم، وانت بتشحن على Wi-Fi بس", "Once a day, only while charging on Wi-Fi"))
                     }
-                    Switch(auto, { auto = it }, colors = SwitchDefaults.colors(checkedTrackColor = Gold, checkedThumbColor = Color.White))
+                    Switch(auto, { auto = it }, colors = SwitchDefaults.colors(checkedTrackColor = Gold, checkedThumbColor = com.midotheeng.gambit.OnGold))
                 }
             }
         },

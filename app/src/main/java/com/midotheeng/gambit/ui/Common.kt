@@ -1,7 +1,28 @@
 package com.midotheeng.gambit.ui
 
 import com.midotheeng.gambit.t
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
+import com.midotheeng.gambit.Field
+import com.midotheeng.gambit.OnGold
+import com.midotheeng.gambit.accent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -11,10 +32,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,19 +50,20 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(26.dp))
             .background(Card)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(26.dp))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content,
     )
 }
 
 @Composable
-fun H1(t: String) = Text(t, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
+fun H1(t: String) = Text(t, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
 
 @Composable
-fun H2(t: String, color: Color = Color.White) = Text(t, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = color)
+fun H2(t: String, color: Color = Color.White) = Text(t, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = color)
 
 @Composable
 fun Small(t: String, color: Color = Muted) = Text(t, fontSize = 13.sp, color = color, lineHeight = 19.sp)
@@ -53,24 +71,40 @@ fun Small(t: String, color: Color = Muted) = Text(t, fontSize = 13.sp, color = c
 @Composable
 fun Body(t: String) = Text(t, fontSize = 15.sp, color = Color(0xFFDDDDDD), lineHeight = 22.sp)
 
+/** Glides to its new value; read only while drawing, so a moving bar redraws itself and nothing else. */
 @Composable
-fun Bar(fraction: Float, color: Color = Gold) = LinearProgressIndicator(
-    progress = { fraction.coerceIn(0f, 1f) },
-    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-    color = color,
-    trackColor = Color(0xFF2A2A2A),
-)
+fun Bar(fraction: Float, color: Color = Gold) {
+    val f = animateFloatAsState(if (fraction.isNaN()) 0f else fraction.coerceIn(0f, 1f), tween(700, easing = Smooth), label = "bar")
+    Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Field).drawBehind {
+        val w = size.width * f.value
+        if (w > 0f) drawRoundRect(
+            color, topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - w else 0f, 0f),
+            size = Size(w, size.height), cornerRadius = CornerRadius(size.height / 2),
+        )
+    })
+}
+
+private val ButtonShape = RoundedCornerShape(20.dp)
 
 @Composable
-fun GoldButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
-    Button(
-        onClick, modifier, enabled = enabled,
-        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.White),
-    ) { Text(text, fontWeight = FontWeight.SemiBold) }
+fun GoldButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    Box(
+        modifier.pressScale(source).clip(ButtonShape).background(if (enabled) accent else SolidColor(Field))
+            .clickable(source, ripple(), enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = if (enabled) OnGold else Muted, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center) }
+}
 
 @Composable
-fun GhostButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
-    OutlinedButton(onClick, modifier) { Text(text, color = Gold) }
+fun GhostButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    Box(
+        modifier.pressScale(source).clip(ButtonShape).background(Field).border(1.dp, Gold.copy(alpha = 0.28f), ButtonShape)
+            .clickable(source, ripple(), role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = Color.White, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
+}
 
 @Composable
 fun RowSpaced(content: @Composable RowScope.() -> Unit) = Row(

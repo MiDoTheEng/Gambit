@@ -111,7 +111,7 @@ fun TacticsScreen(modifier: Modifier, theme: String, onTheme: (String) -> Unit, 
             (listOf("mix" to t("متنوع", "Mixed")) + lessons.map { it.theme!! to it.title }).forEach { (th, name) ->
                 FilterChip(
                     selected = th == theme, onClick = { onTheme(th) }, label = { Text(name) },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = Color.White),
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Gold, selectedLabelColor = com.midotheeng.gambit.OnGold),
                 )
             }
         }

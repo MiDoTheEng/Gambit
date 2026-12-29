@@ -21,3 +21,5 @@ Build: GitHub Actions downloads the official Stockfish Android (arm64) binary an
 grab `Gambit.apk` from the "latest" release.
 
 Credits: Stockfish (GPLv3), chess pieces "cburnett" by Colin M.L. Burnett (via Lichess), puzzles from the Lichess public API.
+
+**Look**: six colour palettes (palette button on Today). Font: Cairo (SIL OFL 1.1). Icons: Lucide (ISC).
