@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.midotheeng.gambit.Analysis
 import com.midotheeng.gambit.Bad
+import com.midotheeng.gambit.Countries
 import com.midotheeng.gambit.GameAnalysis
 import com.midotheeng.gambit.Gold
 import com.midotheeng.gambit.Good
@@ -93,6 +94,7 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
     val n = game.moves.size
     if (ply > n) ply = n
 
+    LaunchedEffect(gameId) { withContext(Dispatchers.IO) { runCatching { Countries.fill(rec) } } }
     LaunchedEffect(gameId) {
         if (analysis == null) {
             try {
@@ -153,7 +155,7 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
     val header: @Composable () -> Unit = {
         RowSpaced {
             Column(Modifier.weight(1f)) {
-                H2(t("ضد ${rec.player(!rec.userWhite)}", "vs ${rec.player(!rec.userWhite)}"), Gold)
+                H2(t("ضد ${rec.player(!rec.userWhite, withFlag = true)}", "vs ${rec.player(!rec.userWhite, withFlag = true)}"), Gold)
                 Small(
                     "${rec.site} • ${if (rec.userWhite) t("⚪ انت بالأبيض", "⚪ you had White") else t("⚫ انت بالأسود", "⚫ you had Black")} • " +
                         when (rec.result) { "W" -> t("كسبت", "won"); "L" -> t("خسرت", "lost"); else -> t("تعادل", "draw") }

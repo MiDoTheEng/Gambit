@@ -76,14 +76,20 @@ data class GameRec(
     var blackName: String = "",
     var whiteElo: Int = 0,      // 0 = unknown
     var blackElo: Int = 0,
+    var whiteCountry: String = "", // ISO code from the player's profile ("EG", "GB-ENG"); "-" = looked up, none
+    var blackCountry: String = "",
 ) {
-    /** "name (rating)" for one side, falling back to the usernames we know. */
-    fun player(white: Boolean): String {
-        val name = (if (white) whiteName else blackName).ifBlank {
-            if (white == userWhite) (if (site == "Chess.com") Store.chesscomUser else Store.lichessUser).ifBlank { "Me" } else opponent
-        }
+    /** The account name of one side, falling back to the usernames we know. */
+    fun name(white: Boolean): String = (if (white) whiteName else blackName).ifBlank {
+        if (white == userWhite) (if (site == "Chess.com") Store.chesscomUser else Store.lichessUser).ifBlank { "Me" } else opponent
+    }
+
+    /** "🇪🇬 name (rating)" for one side; the flag shows once the country is known. */
+    fun player(white: Boolean, withFlag: Boolean = false): String {
         val elo = if (white) whiteElo else blackElo
-        return if (elo > 0) "$name ($elo)" else name
+        val base = if (elo > 0) "${name(white)} ($elo)" else name(white)
+        val f = if (withFlag) Countries.flag(if (white) whiteCountry else blackCountry) else ""
+        return if (f.isNotEmpty()) "$f $base" else base
     }
 
     fun toJson() = JSONObject().apply {
@@ -91,6 +97,7 @@ data class GameRec(
         put("userWhite", userWhite); put("result", result); put("speed", speed); put("mistakes", mistakes)
         put("moves", moves); put("startFen", startFen)
         put("wn", whiteName); put("bn", blackName); put("we", whiteElo); put("be", blackElo)
+        put("wc", whiteCountry); put("bc", blackCountry)
     }
 
     companion object {
@@ -99,6 +106,7 @@ data class GameRec(
             o.optString("opponent"), o.optBoolean("userWhite"), o.optString("result"),
             o.optString("speed"), o.optInt("mistakes", -1), o.optString("moves"), o.optString("startFen"),
             o.optString("wn"), o.optString("bn"), o.optInt("we"), o.optInt("be"),
+            o.optString("wc"), o.optString("bc"),
         )
     }
 }
