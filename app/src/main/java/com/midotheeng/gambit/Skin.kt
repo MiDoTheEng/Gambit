@@ -98,11 +98,12 @@ private fun DrawScope.warmHero(p: Palette) {
     val w = size.width
     val h = size.height
     val k = minOf(h * 0.3f, 76.dp.toPx())
-    // the sun stays on the side where the writing ends
-    val sun = Offset(w * if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) 0.44f else 0.56f, h * 0.22f)
+    // the sun rises from behind the hills, on the side where the writing ends
+    val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val sun = if (rtl) Offset(w * 0.13f, h - k * 0.62f) else Offset(w * 0.86f, h - k * 1.12f)
     drawRect(Brush.linearGradient(p.hero, Offset.Zero, Offset(w, h)))
     drawRect(Brush.radialGradient(listOf(p.glowA.copy(alpha = 0.5f), Color.Transparent), sun, w * 0.45f))
-    drawCircle(p.glowA, minOf(24.dp.toPx(), h * 0.16f), sun)
+    drawCircle(p.glowA, minOf(26.dp.toPx(), h * 0.16f), sun)
     fun hill(a: Float, b: Float, c: Float, color: Color) = drawPath(androidx.compose.ui.graphics.Path().apply {
         moveTo(0f, h - k * a); cubicTo(w * 0.25f, h - k * b, w * 0.5f, h - k * 0.3f, w * 0.72f, h - k * c)
         cubicTo(w * 0.85f, h - k * c * 1.15f, w * 0.94f, h - k * c, w, h - k * c * 0.8f); lineTo(w, h); lineTo(0f, h); close()
