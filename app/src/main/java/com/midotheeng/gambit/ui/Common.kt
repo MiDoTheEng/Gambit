@@ -52,7 +52,7 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
             .background(Card)
-            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(26.dp))
+            .border(1.dp, com.midotheeng.gambit.Line.copy(alpha = 0.55f), RoundedCornerShape(26.dp))
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content,
@@ -60,16 +60,16 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
 }
 
 @Composable
-fun H1(t: String) = Text(t, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+fun H1(t: String) = Text(t, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = com.midotheeng.gambit.Txt)
 
 @Composable
-fun H2(t: String, color: Color = Color.White) = Text(t, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = color)
+fun H2(t: String, color: Color = com.midotheeng.gambit.Txt) = Text(t, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = color)
 
 @Composable
 fun Small(t: String, color: Color = Muted) = Text(t, fontSize = 13.sp, color = color, lineHeight = 19.sp)
 
 @Composable
-fun Body(t: String) = Text(t, fontSize = 15.sp, color = Color(0xFFDDDDDD), lineHeight = 22.sp)
+fun Body(t: String) = Text(t, fontSize = 15.sp, color = com.midotheeng.gambit.TxtSoft, lineHeight = 22.sp)
 
 /** Glides to its new value; read only while drawing, so a moving bar redraws itself and nothing else. */
 @Composable
@@ -103,7 +103,7 @@ fun GhostButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit
         modifier.pressScale(source).clip(ButtonShape).background(Field).border(1.dp, Gold.copy(alpha = 0.28f), ButtonShape)
             .clickable(source, ripple(), role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = Color.White, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
+    ) { Text(text, color = com.midotheeng.gambit.Txt, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
 }
 
 @Composable

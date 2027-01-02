@@ -100,7 +100,7 @@ private fun OpeningsPanel(openLine: (String, Boolean) -> Unit) {
         Small(t("ريبرتوار واحد ثابت، مبني على المبادئ: الإيطالية بالأبيض، و1...e5 ضد e4، وجامبيت الوزير المرفوض ضد d4. اتعلّم خط، وبعدين سمّعه. الخطوط بترجعلك للتسميع على فترات، ولما تزامن ماتشاتك هقولك فين خرجت منها.", "One fixed, principle-based repertoire: the Italian with White, 1...e5 against e4, and the Queen's Gambit Declined against d4. Learn a line, then drill it. Lines come back for drills at intervals, and when you sync I'll show where you left them in your games."))
         Body(t("المبادئ قبل الحفظ:\n١. سيطر على السنتر بالعساكر والقطع\n٢. طوّر الحصنة والفيلة قبل الوزير\n٣. بيّت بدري\n٤. متحرّكش نفس القطعة مرتين من غير سبب\n٥. متاخدش عساكر وانت متأخر في التطوير", "Principles before memorising:\n1. Control the centre with pawns and pieces\n2. Develop knights and bishops before the queen\n3. Castle early\n4. Don't move the same piece twice without a reason\n5. Don't grab pawns while behind in development"))
         Openings.groups.forEach { (g, title) ->
-            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+            Text(title, color = com.midotheeng.gambit.Txt, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
             Openings.lines.filter { it.group == g }.forEach { l ->
                 val isLearned = Openings.learned(l.id)
                 val isDue = Openings.due(l.id)
@@ -111,7 +111,7 @@ private fun OpeningsPanel(openLine: (String, Boolean) -> Unit) {
                 ) {
                     Text(if (isLearned) "✓" else "•", color = if (isLearned) Good else Muted, fontSize = 18.sp)
                     Column(Modifier.weight(1f)) {
-                        Text(l.name, color = Color.White, fontSize = 15.sp)
+                        Text(l.name, color = com.midotheeng.gambit.Txt, fontSize = 15.sp)
                         Small(l.why)
                     }
                     Text(
@@ -146,7 +146,7 @@ private fun LessonRow(l: Lesson, isCurrent: Boolean, goTactics: (String) -> Unit
             Text(
                 l.title, fontSize = 15.sp,
                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                color = if (isCurrent) Gold else Color.White,
+                color = if (isCurrent) Gold else com.midotheeng.gambit.Txt,
                 modifier = Modifier.weight(1f),
             )
             if (l.theme != null) Text("${Course.solved(l).coerceAtMost(l.target)}/${l.target}", color = Muted, fontSize = 13.sp)
@@ -184,7 +184,7 @@ fun ProgressScreen(modifier: Modifier, openGame: (String, Int) -> Unit) {
                 val first = Store.firstRating(k)!!
                 val d = now - first
                 RowSpaced {
-                    Text(ratingNames[k]!!, color = Color.White)
+                    Text(ratingNames[k]!!, color = com.midotheeng.gambit.Txt)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (d != 0) Text((if (d > 0) "+$d" else "$d"), color = if (d > 0) Good else Bad, fontSize = 13.sp)
                         Text("$now", color = Gold, fontWeight = FontWeight.Bold)
@@ -239,7 +239,7 @@ fun ProgressScreen(modifier: Modifier, openGame: (String, Int) -> Unit) {
                 if (list.isEmpty()) return@forEach
                 Text(
                     when (site) { "PGN" -> t("ماتشات من PGN", "Pasted games (PGN)"); else -> site } + "  (${list.size})",
-                    color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                    color = com.midotheeng.gambit.Txt, fontWeight = FontWeight.Bold, fontSize = 16.sp,
                     modifier = Modifier.padding(top = 10.dp),
                 )
                 list.forEach { g ->
@@ -265,8 +265,8 @@ fun ProgressScreen(modifier: Modifier, openGame: (String, Int) -> Unit) {
 
 @Composable
 private fun Stat(name: String, value: String) = RowSpaced {
-    Text(name, color = Color(0xFFCCCCCC), fontSize = 14.sp)
-    Text(value, color = Color.White, fontWeight = FontWeight.SemiBold)
+    Text(name, color = com.midotheeng.gambit.TxtSoft, fontSize = 14.sp)
+    Text(value, color = com.midotheeng.gambit.Txt, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable

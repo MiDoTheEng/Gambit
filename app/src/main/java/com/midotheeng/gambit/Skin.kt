@@ -1,6 +1,7 @@
 package com.midotheeng.gambit
 
 import android.content.Context
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -26,10 +27,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.midotheeng.gambit.ui.tappable
 
-/** One set of colours for the whole app: dark page, cards, a bright accent (accA to accB) and the glowing card. */
+/** One set of colours for the whole app: page, cards, a bright accent (accA to accB) and the glowing card. */
 class Palette(
     val ar: String, val en: String, val page: Color, val card: Color, val field: Color, val line: Color, val muted: Color,
     val accA: Color, val accB: Color, val second: Color, val hero: List<Color>, val glowA: Color, val glowB: Color,
+    val light: Boolean = false,
 )
 
 val PALETTES = listOf(
@@ -45,43 +47,75 @@ val PALETTES = listOf(
         listOf(Color(0xFF0F7A58), Color(0xFF0C4632), Color(0xFF06261C)), Color(0xFFC9F56B), Color(0xFF4CC9A0)),
     Palette("ليل", "Midnight", Color(0xFF0B0C11), Color(0xFF171921), Color(0xFF21242F), Color(0xFF383C4C), Color(0xFFA6A9B6), Color(0xFFFFE3A3), Color(0xFFE0A63E), Color(0xFF93A2DC),
         listOf(Color(0xFF3A3D4A), Color(0xFF1C1E27), Color(0xFF0B0C11)), Color(0xFFE8B75A), Color(0xFF5566A8)),
+    Palette("دافي", "Warm", Color(0xFFF7F3EC), Color.White, Color(0xFFF3EEE5), Color(0xFFE0D8CB), Color(0xFF6A6672), Color(0xFFD18A38), Color(0xFFAD5F14), Color(0xFF6F5AD8),
+        listOf(Color(0xFFCB842E), Color(0xFFB0651A), Color(0xFF5E2F10)), Color(0xFFFFE3A0), Color(0xFF8E7CF6), light = true),
 )
+private const val WARM = 6
 
 /** The chosen colours. Everything that draws reads this, so a change shows at once everywhere. */
 object Skin {
-    var now by mutableStateOf(PALETTES[0])
+    var now by mutableStateOf(PALETTES[6])
         private set
 
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("look", Context.MODE_PRIVATE)
-    fun load(ctx: Context) { now = PALETTES.getOrElse(prefs(ctx).getInt("palette", 0)) { PALETTES[0] } }
+    fun load(ctx: Context) {
+        val p = prefs(ctx)
+        // the warm look arrives once; whatever is chosen after that stays
+        if (!p.getBoolean("warm_v1", false)) p.edit().putBoolean("warm_v1", true).putInt("palette", WARM).apply()
+        now = PALETTES.getOrElse(p.getInt("palette", WARM)) { PALETTES[WARM] }
+    }
     fun set(ctx: Context, i: Int) { now = PALETTES[i]; prefs(ctx).edit().putInt("palette", i).apply() }
 }
 
 /** The accent (the name stays from the first version). */
 val Gold get() = Skin.now.accB
 /** Text and icons on the accent. */
-val OnGold = Color(0xFF1A1016)
+val OnGold get() = if (Skin.now.light) Color.White else Color(0xFF1A1016)
+/** Main writing, and a softer one for long text. */
+val Txt get() = if (Skin.now.light) Color(0xFF1A1620) else Color.White
+val TxtSoft get() = if (Skin.now.light) Color(0xFF3F3A48) else Color(0xFFDDDDDD)
+/** The accent where it sits on the glowing card. */
+val OnHero get() = if (Skin.now.light) Color(0xFFFFE3A0) else Skin.now.accB
 val Page get() = Skin.now.page
 val Card get() = Skin.now.card
 val Field get() = Skin.now.field
 val Line get() = Skin.now.line
 val Muted get() = Skin.now.muted
-val Good = Color(0xFF7FE0A6)
-val Bad = Color(0xFFFF8A80)
+val Good get() = if (Skin.now.light) Color(0xFF1B8150) else Color(0xFF7FE0A6)
+val Bad get() = if (Skin.now.light) Color(0xFFC62F3B) else Color(0xFFFF8A80)
 val accent get() = Brush.linearGradient(listOf(Skin.now.accA, Skin.now.accB))
 
 /** A still picture of light: nothing in it moves, so an idle screen draws nothing. */
 fun DrawScope.heroLight(p: Palette) {
+    if (p.light) { warmHero(p); return }
     drawRect(Brush.linearGradient(p.hero, Offset.Zero, Offset(size.width, size.height)))
     drawRect(Brush.radialGradient(listOf(p.glowA.copy(alpha = 0.55f), Color.Transparent), Offset(size.width, 0f), size.width * 0.75f))
     drawRect(Brush.radialGradient(listOf(p.glowB.copy(alpha = 0.40f), Color.Transparent), Offset(0f, size.height), size.width * 0.85f))
 }
 
+/** Warm: a sun over two hills. */
+private fun DrawScope.warmHero(p: Palette) {
+    val w = size.width
+    val h = size.height
+    val k = minOf(h * 0.3f, 76.dp.toPx())
+    // the sun stays on the side where the writing ends
+    val sun = Offset(w * if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) 0.44f else 0.56f, h * 0.22f)
+    drawRect(Brush.linearGradient(p.hero, Offset.Zero, Offset(w, h)))
+    drawRect(Brush.radialGradient(listOf(p.glowA.copy(alpha = 0.5f), Color.Transparent), sun, w * 0.45f))
+    drawCircle(p.glowA, minOf(24.dp.toPx(), h * 0.16f), sun)
+    fun hill(a: Float, b: Float, c: Float, color: Color) = drawPath(androidx.compose.ui.graphics.Path().apply {
+        moveTo(0f, h - k * a); cubicTo(w * 0.25f, h - k * b, w * 0.5f, h - k * 0.3f, w * 0.72f, h - k * c)
+        cubicTo(w * 0.85f, h - k * c * 1.15f, w * 0.94f, h - k * c, w, h - k * c * 0.8f); lineTo(w, h); lineTo(0f, h); close()
+    }, color)
+    hill(0.5f, 0.2f, 0.95f, Color(0xFF8E4B14))
+    hill(0.12f, 0.3f, 0.45f, Color(0xFF5E2F10))
+}
+
 /** The page: its colour with a soft light at the top. */
 fun DrawScope.pageLight(p: Palette) {
     drawRect(p.page)
-    drawRect(Brush.radialGradient(listOf(p.hero[0].copy(alpha = 0.34f), Color.Transparent), Offset(size.width, 0f), size.width * 0.9f))
-    drawRect(Brush.radialGradient(listOf(p.glowB.copy(alpha = 0.20f), Color.Transparent), Offset(0f, size.height * 0.12f), size.width * 0.8f))
+    drawRect(Brush.radialGradient(listOf(p.hero[0].copy(alpha = if (p.light) 0.20f else 0.34f), Color.Transparent), Offset(size.width, 0f), size.width * 0.9f))
+    drawRect(Brush.radialGradient(listOf(p.glowB.copy(alpha = if (p.light) 0.08f else 0.20f), Color.Transparent), Offset(0f, size.height * 0.12f), size.width * 0.8f))
 }
 
 @OptIn(ExperimentalTextApi::class)
@@ -93,11 +127,17 @@ fun GambitTheme(content: @Composable () -> Unit) {
     val base = Typography()
     fun TextStyle.f() = copy(fontFamily = Cairo, letterSpacing = 0.sp)
     val p = Skin.now
+    // the clock and icons follow the page: dark on the light one
+    val act = LocalContext.current as? androidx.activity.ComponentActivity
+    LaunchedEffect(p.light) {
+        val bars = if (p.light) androidx.activity.SystemBarStyle.light(0, 0) else androidx.activity.SystemBarStyle.dark(0)
+        act?.enableEdgeToEdge(bars, bars)
+    }
     MaterialTheme(
-        colorScheme = darkColorScheme(
+        colorScheme = (if (p.light) lightColorScheme() else darkColorScheme()).copy(
             primary = p.accB, onPrimary = OnGold, secondary = p.accB, background = p.page, surface = p.page, surfaceVariant = p.field,
             surfaceContainer = p.card, surfaceContainerHigh = p.card, surfaceContainerHighest = p.field, secondaryContainer = p.accB, onSecondaryContainer = OnGold,
-            outline = p.line, outlineVariant = p.line, onBackground = Color(0xFFF3EFF4), onSurface = Color(0xFFF3EFF4), onSurfaceVariant = p.muted,
+            outline = p.line, outlineVariant = p.line, surfaceContainerLow = p.card, surfaceTint = Color.Transparent, onBackground = Txt, onSurface = Txt, onSurfaceVariant = p.muted,
         ),
         typography = base.copy(
             bodyLarge = base.bodyLarge.f(), bodyMedium = base.bodyMedium.f(), bodySmall = base.bodySmall.f(),
@@ -108,7 +148,7 @@ fun GambitTheme(content: @Composable () -> Unit) {
     )
 }
 
-/** Six palettes, each shown as a small glowing card; the app changes as you tap. */
+/** The light palette, then six dark ones, each shown as a small glowing card; the app changes as you tap. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ColoursSheet(onClose: () -> Unit) {
@@ -119,7 +159,7 @@ fun ColoursSheet(onClose: () -> Unit) {
     ) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(t("الألوان", "Colours"), fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-            PALETTES.indices.chunked(3).forEach { row ->
+            (listOf(listOf(WARM)) + (0 until WARM).chunked(3)).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEach { i ->
                         val p = PALETTES[i]

@@ -200,7 +200,7 @@ fun ScanScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
                     Scan.saved.take(30).forEach { p ->
                         RowSpaced {
                             Text((if (p.solved) "✓ " else "• ") + p.fen.substringBefore(' ').take(26) + "…",
-                                color = if (p.solved) Good else Color(0xFFDDDDDD), fontSize = 13.sp,
+                                color = if (p.solved) Good else com.midotheeng.gambit.TxtSoft, fontSize = 13.sp,
                                 modifier = Modifier.weight(1f).clickable { solveFen = p.fen; stage = SS.SOLVE })
                             TextButton({ Scan.remove(p) }) { Text("✕", color = Muted) }
                         }
@@ -255,7 +255,7 @@ fun ScanScreen(modifier: Modifier, onBack: (() -> Unit)? = null) {
                                 if (row.first() > 0) Box(
                                     Modifier.size(46.dp).clip(RoundedCornerShape(8.dp)).background(if (tool == 0) Gold else com.midotheeng.gambit.Field).clickable { tool = 0 },
                                     contentAlignment = Alignment.Center,
-                                ) { Text("⌫", color = Color.White, fontSize = 20.sp) }
+                                ) { Text("⌫", color = com.midotheeng.gambit.Txt, fontSize = 20.sp) }
                             }
                         }
                     }

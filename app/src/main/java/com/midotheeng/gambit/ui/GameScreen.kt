@@ -170,7 +170,7 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
             RowSpaced {
                 Column {
                     Small(t("دقتك", "Your accuracy"))
-                    Text("${GameAnalysis.accuracy(a, game, rec.userWhite)}%", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("${GameAnalysis.accuracy(a, game, rec.userWhite)}%", color = com.midotheeng.gambit.Txt, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Small(t("دقة الخصم", "Opponent"))
@@ -199,7 +199,7 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
                         Box(Modifier.size(22.dp).clip(androidx.compose.foundation.shape.CircleShape).background(classColor(c)), contentAlignment = Alignment.Center) {
                             Text(c.badge, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
-                        Text(c.label(), color = Color(0xFFDDDDDD), fontSize = 14.sp)
+                        Text(c.label(), color = com.midotheeng.gambit.TxtSoft, fontSize = 14.sp)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(30.dp)) {
                         Text("$mine", color = if (mine > 0) classColor(c) else Muted, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -281,13 +281,13 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
                     Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).background(classColor(cls)), contentAlignment = Alignment.Center) {
                         Text(cls.badge, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
-                    Text("$no$dots ${game.sans[mi]}${cls.nag}", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("$no$dots ${game.sans[mi]}${cls.nag}", color = com.midotheeng.gambit.Txt, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Text(cls.label(), color = classColor(cls), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     Text(pawns(a.cpWhite[ply] * (if (rec.userWhite) 1 else -1)), color = Muted, fontSize = 13.sp)
                 }
                 Text(
                     (if (game.isMine(mi)) "" else t("الخصم: ", "Opponent: ")) + GameAnalysis.coach(a, game, mi, cls),
-                    color = Color(0xFFEEEEEE), fontSize = 15.sp, lineHeight = 21.sp, maxLines = 3,
+                    color = com.midotheeng.gambit.TxtSoft, fontSize = 15.sp, lineHeight = 21.sp, maxLines = 3,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             } else if (a == null) {
@@ -296,7 +296,7 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
                     Small(t("المحرك بيحلل الماتش… ${done}/${n + 1}", "The engine is analysing… ${done}/${n + 1}"), Gold)
                     Bar(done / (n + 1f))
                 }
-            } else Text(t("اضغط ▶ أو \"الغلطة الجاية ▶\" عشان تبدأ.", "Press ▶ or \"Next mistake ▶\" to start."), color = Color(0xFFDDDDDD), fontSize = 15.sp)
+            } else Text(t("اضغط ▶ أو \"الغلطة الجاية ▶\" عشان تبدأ.", "Press ▶ or \"Next mistake ▶\" to start."), color = com.midotheeng.gambit.TxtSoft, fontSize = 15.sp)
         }
     }
 
@@ -354,14 +354,14 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
                     }
             ) {
                 val mid = size.height / 2
-                drawLine(Color(0xFF333333), Offset(0f, mid), Offset(size.width, mid), 2f)
+                drawLine(com.midotheeng.gambit.Line, Offset(0f, mid), Offset(size.width, mid), 2f)
                 val path = Path()
                 for (i in 0..n) {
                     val x = size.width * i / n
                     val y = mid - mid * com.midotheeng.gambit.chess.Eval.winChance(a.cpWhite[i]).toFloat() * 0.92f
                     if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
-                drawPath(path, Color.White, style = Stroke(width = 3f))
+                drawPath(path, com.midotheeng.gambit.Txt, style = Stroke(width = 3f))
                 classes?.forEachIndexed { i, c ->
                     if (game.isMine(i) && (c.serious || c == MoveClass.BRILLIANT || c == MoveClass.GREAT)) {
                         val x = size.width * (i + 1) / n
@@ -405,7 +405,7 @@ fun GameScreen(modifier: Modifier, gameId: String, startPly: Int, onBack: () -> 
                                             ) { Text(c.badge, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold) }
                                             Text(
                                                 game.sans[i],
-                                                color = if (c != null && c.bad) classColor(c) else Color(0xFFDDDDDD),
+                                                color = if (c != null && c.bad) classColor(c) else com.midotheeng.gambit.TxtSoft,
                                                 fontSize = 14.sp,
                                                 fontWeight = if (i == ply - 1) FontWeight.Bold else FontWeight.Normal,
                                             )

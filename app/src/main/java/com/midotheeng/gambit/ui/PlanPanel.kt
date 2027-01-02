@@ -143,7 +143,7 @@ private fun StepRow(s: Step, day: Long, left: Long, action: @Composable () -> Un
                 colors = CheckboxDefaults.colors(checkedColor = Good),
                 modifier = Modifier.size(24.dp),
             )
-            Text(s.title, color = if (done) Muted else Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(s.title, color = if (done) Muted else com.midotheeng.gambit.Txt, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             if (mine) Text(String.format(Locale.US, "%d:%02d", (left + 999) / 60000, (left + 999) / 1000 % 60), color = Gold, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             else Text(t("${s.minutes} د", "${s.minutes} min"), color = Muted)
         }
@@ -176,7 +176,7 @@ fun SourceRow(s: Source) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(s.title, color = Color.White, fontSize = 15.sp)
+            Text(s.title, color = com.midotheeng.gambit.Txt, fontSize = 15.sp)
             Small(s.by)
         }
         Text(t("افتح ↗", "Open ↗"), color = Gold, fontSize = 13.sp)
@@ -249,7 +249,7 @@ fun NotesPanel() {
     Panel {
         H2(t("سجل أغلاطي", "My mistake log"), Gold)
         if (all.isEmpty()) Small(t("بعد كل دور سجّل غلطتك من خطة النهارده. من الأسبوع الرابع الكورس هيتحدد على أكتر نوع بيتكرر.", "After each game, log your mistake from today's plan. From week 4, your study topic follows the kind you repeat most."))
-        else Small(all.groupingBy { it.type }.eachCount().entries.sortedByDescending { it.value }.joinToString(" • ") { "${names[it.key]}: ${it.value}" }, Color.White)
+        else Small(all.groupingBy { it.type }.eachCount().entries.sortedByDescending { it.value }.joinToString(" • ") { "${names[it.key]}: ${it.value}" }, com.midotheeng.gambit.Txt)
         all.take(10).forEach { n ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -288,7 +288,7 @@ fun WeekPanel() {
                 RowSpaced {
                     Text(
                         d.dayOfWeek.getDisplayName(TextStyle.FULL, locale) + if (Plan.allDone(d.toEpochDay())) "  ✓" else "",
-                        color = if (isToday) Gold else Color.White, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isToday) Gold else com.midotheeng.gambit.Txt, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
                     )
                     Small(t("${Plan.minutes(d.toEpochDay())} دقيقة", "${Plan.minutes(d.toEpochDay())} min"))
                 }
@@ -308,7 +308,7 @@ fun SourcesPanel() {
             Plan.Topic.entries.map { t("كورس: ${Plan.topicName(it)}", "Study: ${Plan.topicName(it)}") to Plan.topicSources(it) } +
             listOf(t("اللعب", "Play") to Plan.playSources, t("تحليل أدوارك", "Analysing your games") to Plan.analysisSources)
         parts.forEach { (name, list) ->
-            Text(name, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+            Text(name, color = com.midotheeng.gambit.Txt, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
             list.forEach { SourceRow(it) }
         }
     }
