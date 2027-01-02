@@ -12,8 +12,8 @@ android {
         applicationId = "com.midotheeng.gambit"
         minSdk = 28
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
         // Stockfish is shipped for 64-bit ARM phones/tablets only
         ndk { abiFilters += listOf("arm64-v8a") }
     }

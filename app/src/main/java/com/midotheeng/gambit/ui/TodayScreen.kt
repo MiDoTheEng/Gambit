@@ -194,7 +194,7 @@ private fun TodayHero(streak: Int, onColours: () -> Unit, onSettings: () -> Unit
     var filled by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { filled = true }
     val sweep = animateFloatAsState(if (filled) (done / total.toFloat()).coerceIn(0f, 1f) else 0f, tween(1100, easing = Smooth), label = "ring")
-    val soft = Color.White.copy(alpha = 0.82f)
+    val soft = Color.White.copy(alpha = 0.92f)
     val shape = RoundedCornerShape(34.dp)
     Column(
         Modifier.fillMaxWidth().clip(shape).drawBehind { heroLight(Skin.now) }
@@ -217,7 +217,7 @@ private fun TodayHero(streak: Int, onColours: () -> Unit, onSettings: () -> Unit
                     val box = Size(size.width - w, size.height - w)
                     val at = Offset(w / 2, w / 2)
                     drawArc(Color.White.copy(alpha = 0.14f), 0f, 360f, false, at, box, style = Stroke(w))
-                    if (sweep.value > 0.002f) drawArc(accent, -90f, 360f * sweep.value, false, at, box, style = Stroke(w, cap = StrokeCap.Round))
+                    if (sweep.value > 0.002f) drawArc(if (Skin.now.light) androidx.compose.ui.graphics.SolidColor(com.midotheeng.gambit.OnHero) else accent, -90f, 360f * sweep.value, false, at, box, style = Stroke(w, cap = StrokeCap.Round))
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     RollingText("$done", done.toDouble(), 34.sp, Color.White, FontWeight.ExtraBold)
@@ -226,7 +226,7 @@ private fun TodayHero(streak: Int, onColours: () -> Unit, onSettings: () -> Unit
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(painterResource(R.drawable.i_flame), null, Modifier.size(26.dp), tint = Gold)
+                    Icon(painterResource(R.drawable.i_flame), null, Modifier.size(26.dp), tint = com.midotheeng.gambit.OnHero)
                     Spacer(Modifier.width(6.dp))
                     RollingText("$streak", streak.toDouble(), 34.sp, Color.White, FontWeight.ExtraBold)
                 }
@@ -240,6 +240,6 @@ private fun TodayHero(streak: Int, onColours: () -> Unit, onSettings: () -> Unit
 
 @Composable
 private fun GlassButton(icon: Int, says: String, onClick: () -> Unit) =
-    Box(Modifier.size(46.dp).tappable(CircleShape, Color.White.copy(alpha = 0.15f), onClick), Alignment.Center) {
+    Box(Modifier.size(46.dp).tappable(CircleShape, (if (Skin.now.light) Color(0x40000000) else Color.White.copy(alpha = 0.15f)), onClick), Alignment.Center) {
         Icon(painterResource(icon), says, Modifier.size(20.dp), tint = Color.White)
     }

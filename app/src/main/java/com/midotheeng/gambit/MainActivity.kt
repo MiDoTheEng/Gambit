@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
         // have the first puzzles of today's lesson ready before you open Tactics
         Thread { Puzzles.prefetch(Course.current()?.theme ?: "mix", Store.difficulty) }.start()
         Skin.load(this)
-        // always a dark app, so the bar icons stay light even when the phone is in light mode
+        // the theme sets the bar icons again for the chosen colours
         val bars = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
         setContent {

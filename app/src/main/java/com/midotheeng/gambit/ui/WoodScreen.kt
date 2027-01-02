@@ -162,7 +162,7 @@ fun WoodScreen(modifier: Modifier, onBack: (() -> Unit)? = null, openScan: (() -
             set.cycles.forEach { c ->
                 val pct = if (c.solved + c.failed == 0) 0 else c.solved * 100 / (c.solved + c.failed)
                 RowSpaced {
-                    Text(t("دورة ${c.number}", "Cycle ${c.number}"), color = Color.White)
+                    Text(t("دورة ${c.number}", "Cycle ${c.number}"), color = com.midotheeng.gambit.Txt)
                     Text(
                         "$pct% • ${c.index}/${set.puzzles.size}" + if (c.finishedDay < 0) t(" (شغّالة)", " (in progress)") else "",
                         color = if (c.finishedDay < 0) Gold else Muted, fontSize = 13.sp,
@@ -216,7 +216,7 @@ private fun WoodSolver(total: Int, index: Int) {
 
     Panel {
         RowSpaced {
-            Text(t("لغز ${index + 1} من $total", "Puzzle ${index + 1} of $total"), color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(t("لغز ${index + 1} من $total", "Puzzle ${index + 1} of $total"), color = com.midotheeng.gambit.Txt, fontWeight = FontWeight.SemiBold)
         }
         Bar(index / total.toFloat())
         Small(if (solverWhite) t("الأبيض يلعب", "White to move") else t("الأسود يلعب", "Black to move"))
@@ -291,10 +291,10 @@ private fun BookCompanion() {
             }
         } else {
             RowSpaced {
-                Text(t("دورة ${c.number} • ${c.from}–${c.to}", "Cycle ${c.number} • ${c.from}–${c.to}"), color = Color.White)
+                Text(t("دورة ${c.number} • ${c.from}–${c.to}", "Cycle ${c.number} • ${c.from}–${c.to}"), color = com.midotheeng.gambit.Txt)
             }
             Bar(c.done / c.total.toFloat())
-            Text(t("لغز رقم ${c.next}", "Puzzle #${c.next}"), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold,
+            Text(t("لغز رقم ${c.next}", "Puzzle #${c.next}"), color = com.midotheeng.gambit.Txt, fontSize = 34.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.material3.Button(
@@ -316,7 +316,7 @@ private fun BookCompanion() {
         Woodpecker.book.filter { it.finishedDay >= 0 }.forEach { b ->
             val pct = if (b.total == 0) 0 else (b.total - b.missed.size) * 100 / b.total
             RowSpaced {
-                Text(t("دورة ${b.number} • ${b.from}–${b.to}", "Cycle ${b.number} • ${b.from}–${b.to}"), color = Color(0xFFDDDDDD), fontSize = 14.sp)
+                Text(t("دورة ${b.number} • ${b.from}–${b.to}", "Cycle ${b.number} • ${b.from}–${b.to}"), color = com.midotheeng.gambit.TxtSoft, fontSize = 14.sp)
                 Text("$pct%", color = Muted, fontSize = 13.sp)
             }
         }

@@ -434,7 +434,7 @@ object GameAnalysis {
     }
 
     fun image(ctx: Context, pos: Position, flipped: Boolean, last: Move?, rec: GameRec? = null): Bitmap =
-        render(ctx, pos, flipped, last, top = rec?.player(!rec.userWhite), bottom = rec?.player(rec.userWhite), site = rec?.site)
+        render(ctx, pos, flipped, last, top = rec?.player(!rec.userWhite, withFlag = true), bottom = rec?.player(rec.userWhite, withFlag = true), site = rec?.site)
 
     /**
      * The whole game as an animated GIF, made on the phone: one frame per move, your mistakes marked,
@@ -451,8 +451,9 @@ object GameAnalysis {
         val gw = com.midotheeng.gambit.chess.GifWriter(java.io.BufferedOutputStream(out), size, size + 2 * strip, pal)
         val cache = mutableMapOf<Int, Bitmap>()
         val px = IntArray(size * (size + 2 * strip))
-        val opp = g.rec.player(!g.rec.userWhite)
-        val me = g.rec.player(g.rec.userWhite)
+        runCatching { Countries.fill(g.rec) } // flags, if not known yet
+        val opp = g.rec.player(!g.rec.userWhite, withFlag = true)
+        val me = g.rec.player(g.rec.userWhite, withFlag = true)
         val n = g.moves.size
         val classes = a?.let { an -> List(n) { classify(an, g, it) } }
         for (k in 0..n) {

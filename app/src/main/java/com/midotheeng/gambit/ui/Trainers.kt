@@ -224,7 +224,7 @@ fun ReviewScreen(modifier: Modifier, openGame: (String, Int) -> Unit) {
             Text(
                 if (m.userWhite) t("⚪ كنت بتلعب بالأبيض، ودورك تلعب", "⚪ You had White, and it's your move")
                 else t("⚫ كنت بتلعب بالأسود، ودورك تلعب", "⚫ You had Black, and it's your move"),
-                color = Color.White, fontSize = 15.sp,
+                color = com.midotheeng.gambit.Txt, fontSize = 15.sp,
             )
             if (m.kind == "book") Small(t("هنا خرجت من الريبرتوار بتاعك ولعبت ${m.playedSan}. إيه نقلة منهجك؟", "Here you left your repertoire and played ${m.playedSan}. What's your repertoire move?"))
             else Small(t("في الماتش لعبت ${m.playedSan} وده خسّرك (${pawns(m.cpBefore)} ← ${pawns(m.cpAfter)}). لاقي أحسن نقلة.", "In the game you played ${m.playedSan} and it cost you (${pawns(m.cpBefore)} → ${pawns(m.cpAfter)}). Find the best move."))
