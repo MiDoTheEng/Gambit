@@ -1,7 +1,15 @@
 import subprocess as sp, re, time, glob, traceback
 def sh(c): return sp.run(["adb","shell",c],capture_output=True,text=True).stdout
 def dump():
-    sh("uiautomator dump /sdcard/u.xml"); return sh("cat /sdcard/u.xml").replace("&amp;","&")
+    for _ in range(4):
+        sh("uiautomator dump /sdcard/u.xml"); u=sh("cat /sdcard/u.xml").replace("&amp;","&")
+        m=re.search(r'text="Close app"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',u)
+        if not m: return u
+        a=list(map(int,m.groups())); sh(f"input tap {(a[0]+a[2])//2} {(a[1]+a[3])//2}"); time.sleep(3)
+    return u
+def start(c,w=22):
+    """opens the app, closes any emulator pop-up, and opens it again so the first picture is clean"""
+    sh("settings put global hide_error_dialogs 1"); sh("logcat -c"); sh(f"am start -n {c}"); time.sleep(w); dump(); sh(f"am start -n {c}"); time.sleep(4)
 def find(t,n=6):
     for _ in range(n):
         for x in re.findall(r"<node[^>]*>",dump()):
@@ -23,8 +31,8 @@ def end(P):
 P="com.midotheeng.gambit"
 try:
     print(sp.run(["adb","install","-r"]+glob.glob("app/build/outputs/apk/release/*.apk"),capture_output=True,text=True))
-    sh("settings put global hide_error_dialogs 1"); sh("logcat -c"); sh(f"pm grant {P} android.permission.POST_NOTIFICATIONS")
-    sh(f"am start -n {P}/.MainActivity"); time.sleep(18); shot("01-today"); swipe(); shot("02-today2"); swipe(); shot("03-today3")
+    sh(f"pm grant {P} android.permission.POST_NOTIFICATIONS")
+    start(f"{P}/.MainActivity"); shot("01-today"); swipe(); shot("02-today2"); swipe(); shot("03-today3")
     for _ in range(3): sh("input swipe 540 600 540 2000 300"); time.sleep(.4)
     en=find("Settings",1); tap("Settings" if en else "الإعدادات",3); shot("04-settings"); back()
     tap("Colours" if en else "الألوان"); shot("05-colours"); tap("Ocean" if en else "محيط"); back(); shot("06-ocean")
