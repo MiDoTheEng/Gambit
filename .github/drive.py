@@ -35,7 +35,7 @@ try:
     start(f"{P}/.MainActivity"); shot("01-today"); swipe(); shot("02-today2"); swipe(); shot("03-today3")
     for _ in range(3): sh("input swipe 540 600 540 2000 300"); time.sleep(.4)
     en=find("Settings",1); tap("Settings" if en else "الإعدادات",3); shot("04-settings"); back()
-    tap("Colours" if en else "الألوان"); shot("05-colours"); tap("Ocean" if en else "محيط"); back(); shot("06-ocean")
+    tap("Colours" if en else "الألوان",4); shot("05-colours"); tap("Warm" if en else "دافي",3); back(); shot("06-warm")
     for i,(a,e) in enumerate([("أخطائي","Mistakes"),("تكتيك","Tactics"),("المنهج","Course"),("تقدّمي","Progress"),("ألغاز","Puzzles"),("صوّر","Scan")]):
         tap(e if en else a,4,2); shot(f"{10+i}-{e}")
 except Exception: traceback.print_exc(); shot("99-stuck")
